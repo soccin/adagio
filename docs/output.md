@@ -21,6 +21,10 @@ whole-genome projects; the others are made for exome and genome projects.
 │   │   ├── Proj_<no>_facets_v5.xlsx
 │   │   ├── Proj_<no>_facetsQCRpt_v1.xlsx
 │   │   ├── Proj_<no>_qcRpt01.pdf
+│   │   ├── Proj_<no>_qcWESRpt_v1_summary.pdf     (exomes)
+│   │   ├── Proj_<no>_qcWESRpt_v1_full.pdf        (exomes)
+│   │   ├── Proj_<no>_qcWESRpt_v1_flagged.xlsx    (exomes)
+│   │   ├── Proj_<no>_qcWESRpt_v1_samples.pdf     (exomes)
 │   │   ├── Proj_<no>_SV_Report01_v8.xlsx         (WGS)
 │   │   ├── Proj_<no>_All_Report01_v2.xlsx        (WGS)
 │   │   ├── DESCRIPTION_ALL_REPORT.md             (WGS)
@@ -171,6 +175,35 @@ For exomes, it also plots target coverage from CollectHsMetrics (mean
 target coverage, fraction of targets with zero coverage, fraction of
 target bases at 20x and 100x), with caution and fail lines. When a pair
 in the pairing file has no Conpair output, a last page lists it.
+
+### Exome QC Reports (`Proj_<no>_qcWESRpt_v1_*`)
+
+Exomes only. Each sample's QC metrics are compared with a QC background:
+tumor and normal samples of earlier exome projects with the same target
+set, sequenced on the same sequencer technology (NovaSeq X or NovaSeq
+6000). A value is WARN when it is more than 1.5 IQR (interquartile
+ranges) past the middle half of the background on the bad side of the
+metric, and FAIL more than 3 IQR past it. Conpair contamination and
+concordance use fixed limits instead. Each report ends with a glossary
+of its terms and marks.
+
+- `Proj_<no>_qcWESRpt_v1_summary.pdf`: the key metrics, a concordance
+  and sex check page, every other metric with a FAIL, and a table of
+  every FAIL and WARN.
+- `Proj_<no>_qcWESRpt_v1_full.pdf`: the same comparison for the full
+  list of metrics.
+- `Proj_<no>_qcWESRpt_v1_flagged.xlsx`: the table of every FAIL and
+  WARN, with metric IDs and unrounded values.
+- `Proj_<no>_qcWESRpt_v1_samples.pdf`: one page per tumor/normal pair,
+  modeled on Hartwig's QSee report: a table of QC metrics against the
+  background, target coverage, insert size, GC bias and duplicate
+  frequency plots, and the tumor's genes where a variant is most likely
+  to be missed. Then a table of every flag of each pair.
+
+These reports are not made when there is no QC background for the
+project's target set or sequencer. When a project has pairs on both
+sequencer technologies, only the samples PDF is made, and each pair is
+compared with the background of its own technology.
 
 ### WGS Reports
 

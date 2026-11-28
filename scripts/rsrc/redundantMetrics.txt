@@ -1,5 +1,5 @@
 # Scanned metrics (scanMetrics.txt) that repeat another scanned metric,
-# left out of the BAD scan of the summary QC report (qcReport02.R).
+# left out of the BAD scan of the summary QC report (qcWESReportV1.R).
 # One regular expression per line; # starts a comment. Key metrics are
 # always scanned.
 #

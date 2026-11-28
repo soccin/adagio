@@ -1,7 +1,7 @@
 #
 # qc_pair_data.R
 #
-# Data for the per-pair QC pages of qcReport02.R (one landscape page per
+# Data for the per-pair QC pages of qcWESReportV1.R (one landscape page per
 # tumor/normal pair, modeled on Hartwig's QSee report):
 #
 #   - target coverage and insert-size distributions of each sample

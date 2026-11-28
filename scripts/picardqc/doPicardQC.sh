@@ -22,18 +22,20 @@ FASTA=""
 SAMPLES=""
 FORCE=0
 DRYRUN=0
+WAIT=0
 
 usage() {
     cat <<EOF
 
 Usage: doPicardQC.sh [-p PROJECT_ID] [-t TOOLS] [-c CAP] [-o ODIR]
                      [-s S1,S2,...] [-m MAXJOBS] [-i IMAGE] [-r FASTA]
-                     [-f] [-n]
+                     [-f] [-w] [-n]
 
 Run Picard QC tools (GATK 4.1.0.0, as in Tempo) on the BAM of every
 sample of a finished adagio WES run. Run from the project folder (the
 one that holds out/). It submits one SLURM array task per sample and
-tool (runPicardQC.sh) and returns.
+tool (runPicardQC.sh) and returns, or with -w waits for the array and
+checks the outputs.
 
 Tools:
   hs   CollectHsMetrics with COVERAGE_CAP raised from 200 to CAP
@@ -67,6 +69,9 @@ Options:
               $IMAGE)
   -r FASTA    reference FASTA (default: GRCh37 under REFERENCE_BASE)
   -f          redo outputs that already exist
+  -w          wait for the array to end, then check that every sample
+              has the output of every tool; exit 1 and list the
+              missing outputs if not (runTempoWESCohort.sh uses this)
   -n          dry run: list the tasks and the sbatch command, write nothing
   -h          this help
 
@@ -80,7 +85,7 @@ for arg in "$@"; do
     fi
 done
 
-while getopts "p:t:c:o:s:m:i:r:fnh" opt; do
+while getopts "p:t:c:o:s:m:i:r:fwnh" opt; do
     case $opt in
         p) PROJECT=$OPTARG ;;
         t) TOOLS=$OPTARG ;;
@@ -91,6 +96,7 @@ while getopts "p:t:c:o:s:m:i:r:fnh" opt; do
         i) IMAGE=$OPTARG ;;
         r) FASTA=$OPTARG ;;
         f) FORCE=1 ;;
+        w) WAIT=1 ;;
         n) DRYRUN=1 ;;
         h) usage; exit 0 ;;
         *) usage; exit 1 ;;
@@ -287,8 +293,32 @@ for t in "${TLIST[@]}"; do
 done
 echo "Tasks to run: $N (outputs already done, skipped: $NDONE)"
 
+# -w: every sample (of -s, if given) must have the output of every tool
+check_outputs() {
+    local missing=()
+    while IFS=$'\t' read -r SAMPLE TARGET MAPBAM; do
+        if [ -n "$SAMPLES" ]; then
+            case ",$SAMPLES," in
+                *",$SAMPLE,"*) ;;
+                *) continue ;;
+            esac
+        fi
+        for t in "${TLIST[@]}"; do
+            f=$ODIR/$(out_name "$SAMPLE" "$t")
+            [ -s "$f" ] || missing+=("$f")
+        done
+    done <<< "$SAMPLE_TABLE"
+    if [ ${#missing[@]} -gt 0 ]; then
+        echo -e "\nMissing Picard QC outputs:" >&2
+        printf '  %s\n' "${missing[@]}" >&2
+        die "${#missing[@]} Picard QC output(s) missing; check SLM/picardQC.*.out, then rerun doPicardQC.sh"
+    fi
+    echo "Picard QC outputs: all present in $ODIR_ABS"
+}
+
 if [ "$N" -eq 0 ]; then
     echo "Nothing to run."
+    [ "$WAIT" -eq 0 ] || check_outputs
     exit 0
 fi
 
@@ -299,7 +329,9 @@ if [ "$DRYRUN" -eq 1 ]; then
     awk -F'\t' 'NR <= 5 { print $1 "\t" $2 "\t" $3 }' <<< "$ROWS"
     [ "$N" -le 5 ] || echo "... ($N tasks)"
     echo
-    echo "sbatch --parsable --array=$ARRAY $SDIR/runPicardQC.sh $ODIR_ABS/runlog/samples_<timestamp>.tsv"
+    SBATCH_MODE=--parsable
+    [ "$WAIT" -eq 0 ] || SBATCH_MODE=--wait
+    echo "sbatch $SBATCH_MODE --array=$ARRAY $SDIR/runPicardQC.sh $ODIR_ABS/runlog/samples_<timestamp>.tsv"
     exit 0
 fi
 
@@ -314,7 +346,20 @@ SHEET=$ODIR_ABS/runlog/samples_$(date +%Y%m%d_%H%M%S).tsv
 
 # cpushort accepts only QoS normal (docs/IRIS_SLURM.md section 5)
 unset SBATCH_QOS
-JOBID=$(sbatch --parsable --array="$ARRAY" "$SDIR/runPicardQC.sh" "$SHEET")
 
 echo "Sheet: $SHEET"
-echo "Submitted array job $JOBID ($ARRAY); logs in SLM/picardQC.${JOBID}_<task>.out"
+
+if [ "$WAIT" -eq 0 ]; then
+    JOBID=$(sbatch --parsable --array="$ARRAY" "$SDIR/runPicardQC.sh" "$SHEET")
+    echo "Submitted array job $JOBID ($ARRAY); logs in SLM/picardQC.${JOBID}_<task>.out"
+    exit 0
+fi
+
+# sbatch --wait prints the job ID when it submits, returns when every
+# task has ended, and exits with the highest task exit code. A failed
+# task leaves its output missing, so the outputs are checked either way.
+echo "Submitting array ($ARRAY) and waiting for it; logs in SLM/picardQC.<jobid>_<task>.out"
+SBATCH_EXIT=0
+sbatch --wait --array="$ARRAY" "$SDIR/runPicardQC.sh" "$SHEET" || SBATCH_EXIT=$?
+echo "Array ended $(date) (sbatch exit $SBATCH_EXIT)"
+check_outputs

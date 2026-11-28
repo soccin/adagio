@@ -567,7 +567,7 @@ if (nrow(statusPair) > 0) {
 
 #
 # Sample table: run, sequencer technology (qcdb_seq_tech.R, as
-# qcReport02.R computes it) and LIMS metadata, if given
+# qcWESReportV1.R computes it) and LIMS metadata, if given
 #
 seqTech <- if (nrow(fastpLanes) > 0) {
     sample_seq_tech(fastpLanes)

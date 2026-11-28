@@ -1,37 +1,37 @@
 #
-# qcReport02.R
+# qcWESReportV1.R
 #
 # WES QC report against the QC background database (scripts/qcdb). Each
 # metric is a panel with the background as one box per type (tumors,
 # normals, or pairs) and this project's samples as points over the box
-# of their type. Writes three PDFs and an Excel file to post/reports:
+# of their type. Exomes only: it reads the Picard HsMetrics. Writes
+# three PDFs and an Excel file to post/reports:
 #
-#   Proj_<no>_qcRpt02_full.pdf     the metrics in rsrc/fullMetrics.txt,
-#                                  the concordance and sex page, then
-#                                  any other metric with a FAIL
-#   Proj_<no>_qcRpt02_summary.pdf  (A) the metrics in rsrc/keyMetrics.txt
-#                                  the concordance and sex page
-#                                  (B) every other metric with a FAIL
-#                                  then a table of every FAIL and WARN
-#                                  and a glossary (rsrc/qc_glossary.R)
-#   Proj_<no>_qcRpt02_flagged.xlsx the same table, with metric IDs and
-#                                  unformatted numbers
-#   Proj_<no>_qcRpt02_samples.pdf  one landscape legal page per tumor/
-#                                  normal pair, modeled on Hartwig's QSee
-#                                  report (rsrc/qc_pair_*.R): a table of
-#                                  QC metrics with the background, target
-#                                  coverage, insert size, GC bias,
-#                                  duplicate frequency, and the tumor's
-#                                  genes most likely to miss a variant.
-#                                  Then a table of every flag of each
-#                                  pair, and a legend and glossary. Its
-#                                  flags are this report's.
-#   Proj_<no>_qcRpt02_design.pdf   with -d (design mode), instead of
-#                                  the samples PDF: only the pair pages,
-#                                  each element in a purple box with an
-#                                  ID, for layout work
-#   Proj_<no>_qcRpt02_design_boxes.xlsx  with -d: the position and size
-#                                  (in) of every box on every page
+#   Proj_<no>_qcWESRpt_v1_full.pdf
+#       the metrics in rsrc/fullMetrics.txt, the concordance and sex
+#       page, then any other metric with a FAIL
+#   Proj_<no>_qcWESRpt_v1_summary.pdf
+#       (A) the metrics in rsrc/keyMetrics.txt, the concordance and sex
+#       page, (B) every other metric with a FAIL, then a table of every
+#       FAIL and WARN and a glossary (rsrc/qc_glossary.R)
+#   Proj_<no>_qcWESRpt_v1_flagged.xlsx
+#       the same table, with metric IDs and unformatted numbers
+#   Proj_<no>_qcWESRpt_v1_samples.pdf
+#       one landscape legal page per tumor/normal pair, modeled on
+#       Hartwig's QSee report (rsrc/qc_pair_*.R): a table of QC metrics
+#       with the background, target coverage, insert size, GC bias,
+#       duplicate frequency, and the tumor's genes most likely to miss a
+#       variant. Then a table of every flag of each pair, and a legend
+#       and glossary. Its flags are this report's.
+#   Proj_<no>_qcWESRpt_v1_design.pdf
+#       with -d (design mode), instead of the samples PDF: only the pair
+#       pages, each element in a purple box with an ID, for layout work
+#   Proj_<no>_qcWESRpt_v1_design_boxes.xlsx
+#       with -d: the position and size (in) of every box on every page
+#
+# Each run first removes the summary, full, samples and flagged files of
+# an earlier run (not in design mode), so a report that is not made this
+# time is not delivered from an earlier run.
 #
 # The concordance and sex page holds the Conpair panels (concordance,
 # contamination), ChrY against ChrX (Alfred) for the background and the
@@ -71,20 +71,33 @@
 # tumor and normal both are. Many metrics differ between technologies.
 # The project's own samples are left out of the background when the
 # database has them, so no sample is compared with itself.
-# A project with samples from more than one technology, or from an
-# unknown one, or from one with no samples in the background, gets no
-# report: the script writes a one-page Proj_<no>_qcRpt02_ERROR.pdf that
-# lists every sample and its technology, and stops with an error.
+#
+# Outcomes. bin/doPost.sh runs this script for exomes and stops on an
+# error; bin/deliver.sh will not deliver a project whose doPost.sh
+# failed.
+#   - One sequencer technology with a background: every output above.
+#   - Pairs on NovaSeq X and pairs on NovaSeq 6000: the samples PDF
+#     only, each pair against the background of its own technology
+#     (named in the page header). No summary, full or flagged file: they
+#     compare every sample with one background.
+#   - WARNING, no report, exit 0: no QC background for the target; every
+#     sample on a sequencer of unknown technology; or no background
+#     tumors or normals of the project's technology.
+#   - FATAL, exit 1, the project cannot be delivered as it is: a sample
+#     with no fastp files (its sequencer cannot be told); a sample
+#     with lanes from more than one technology; a pair whose tumor and
+#     normal are on different technologies; samples of unknown
+#     technology in a project with known ones; or a sample without its
+#     Picard outputs in post/qc. The message lists the samples or pairs.
 #
 # Run from the project folder (the one that holds out/) after
 # scripts/picardqc/doPicardQC.sh (uncapped HsMetrics and
-# AlignmentSummaryMetrics). It reads every Alfred and Qualimap file of
-# the project, so submit large projects with sbatch.
+# AlignmentSummaryMetrics; the WES run script runs it and waits).
 #
 
 usage <- function() {
     cat("
-Usage: Rscript qcReport02.R [options]
+Usage: Rscript qcWESReportV1.R [options]
 
 WES QC report: project samples against the QC background database.
 
@@ -99,9 +112,9 @@ Options:
                   scripts/qcgenes/README.md)
   -d, --design    design mode, for layout work: a purple box and an
                   ID on every element of the per-pair pages; writes
-                  only those pages, to Proj_<no>_qcRpt02_design.pdf,
+                  only those pages, to Proj_<no>_qcWESRpt_v1_design.pdf,
                   and the size and position of every box (inches) to
-                  Proj_<no>_qcRpt02_design_boxes.xlsx
+                  Proj_<no>_qcWESRpt_v1_design_boxes.xlsx
   -h, --help      show this help
 ")
 }
@@ -156,12 +169,44 @@ if (len(outDir) != 1) stop("Cannot pick a project folder under ./out", call. = F
 projectId <- basename(outDir)
 projNo <- if (str_detect(projectId, "^Proj_")) projectId else str_c("Proj_", projectId)
 
+rDir <- "post/reports"
+xlsxFile <- file.path(rDir, glue("{projNo}_qcWESRpt_v1_flagged.xlsx"))
+summaryFile <- file.path(rDir, glue("{projNo}_qcWESRpt_v1_summary.pdf"))
+fullPdf <- file.path(rDir, glue("{projNo}_qcWESRpt_v1_full.pdf"))
+samplesPdf <- file.path(rDir, glue("{projNo}_qcWESRpt_v1_samples.pdf"))
+
+# The outputs of an earlier run go first, so a report that is not made
+# this time (no background, or mixed technologies) is not delivered
+# from an earlier run. Design mode writes only its own files.
+if (!design) {
+    stale <- c(summaryFile, fullPdf, samplesPdf, xlsxFile)
+    stale <- stale[fs::file_exists(stale)]
+    if (len(stale) > 0) {
+        message(glue("Removing the outputs of an earlier run: {str_c(basename(stale), collapse = ', ')}"))
+        fs::file_delete(stale)
+    }
+}
+
+# No report for this project, and not an error: the reason as a
+# WARNING, then exit 0
+skip_report <- function(reason) {
+    message(glue("WARNING: {reason}"))
+    message(glue("WARNING: no QC report written for {projectId} (qcWESReportV1.R)"))
+    quit(save = "no", status = 0)
+}
+
+# The project cannot be delivered as it is: stop with the problem
+fatal_report <- function(lines) {
+    stop(str_c(c("", glue("FATAL: {projectId} cannot be delivered as it is."), lines, ""), collapse = "\n"),
+         call. = FALSE)
+}
+
 cmdLog <- read_lines(file.path(outDir, "runlog", "cmd.sh.log"))
 assayType <- cmdLog |>
     str_subset("^ASSAY_TYPE:") |>
     str_remove("^ASSAY_TYPE:\\s*")
 if (!identical(assayType, "exome")) {
-    stop(glue("qcReport02.R is for exomes only; ASSAY_TYPE is {str_c(assayType, collapse = ',')}"), call. = FALSE)
+    stop(glue("qcWESReportV1.R is for exomes only; ASSAY_TYPE is {str_c(assayType, collapse = ',')}"), call. = FALSE)
 }
 
 mappingFile <- cmdLog |>
@@ -174,13 +219,15 @@ targets <- read_tsv(mappingFile, show_col_types = FALSE, progress = FALSE) |>
     pull(TARGET)
 if (len(targets) != 1) stop(glue("More than one TARGET in {mappingFile}: {str_c(targets, collapse = ', ')}"), call. = FALSE)
 if (!targets %in% names(TARGET_TO_ASSAY)) {
-    stop(glue("No QC background database for target {targets}"), call. = FALSE)
+    skip_report(glue("no QC background database for target {targets} ",
+                     "(only {str_c(names(TARGET_TO_ASSAY), collapse = ', ')})"))
 }
 assay <- unname(TARGET_TO_ASSAY[targets])
 
 qcdbFile <- find_qcdb(ADAGIO, assay, opt$version, opt$qcdb)
 message(glue("Project: {projectId}\nQC database: {qcdbFile}"))
 qcdb <- readRDS(qcdbFile)
+meta <- qcdb$meta
 
 #
 # Project metrics, computed as the database computes them
@@ -192,7 +239,20 @@ sampleMap <- bind_rows(
     pairing |> transmute(SAMPLE = NORMAL_ID, TYPE = "Normal", PAIR)
 )
 
-rDir <- "post/reports"
+# Every sample needs both Picard outputs of scripts/picardqc/doPicardQC.sh;
+# a missing file would leave the sample's HsMetrics or ASM metrics empty
+missingPicard <- sampleMap |>
+    distinct(SAMPLE) |>
+    reframe(FILE = file.path(outDir, "post", "qc", str_c(SAMPLE, c(".hs_metrics.txt", ".asm.txt"))), .by = SAMPLE) |>
+    filter(!fs::file_exists(FILE))
+if (nrow(missingPicard) > 0) {
+    fatal_report(c(
+        "Samples without their Picard QC outputs:",
+        str_c("  ", missingPicard$FILE),
+        "Run scripts/picardqc/doPicardQC.sh -w from the project folder, then doPost.sh again."
+    ))
+}
+
 # A page that is a function is built with the device open (the glossary
 # measures its text). Cairo, not pdf(): pdf() maps "-" to a minus sign
 # in every encoding, so IDs copied from the PDF would not match.
@@ -211,9 +271,11 @@ write_pdf <- function(pages, file, width = 8.5, height = 11, after = NULL) {
 }
 
 #
-# Sequencer technology of each project sample. The project must be on
-# one known technology that the background has; if not, write a
-# one-page error PDF and stop.
+# Sequencer technology of each project sample (qcdb/rsrc/qcdb_seq_tech.R).
+# FATAL: a sample with no fastp files (a WES run always has them), a
+# sample with lanes from more than one technology, a pair whose tumor
+# and normal differ, samples of unknown technology among known ones.
+# WARNING and no report: every sample of unknown technology.
 #
 techTable <- sampleMap |>
     distinct(SAMPLE, TYPE) |>
@@ -224,6 +286,7 @@ techTable <- sampleMap |>
         by = "SAMPLE"
     ) |>
     mutate(
+        NO_FASTP = is.na(INSTRUMENT),
         SEQ_TECH = coalesce(SEQ_TECH, "Unknown"),
         INSTRUMENT = coalesce(INSTRUMENT, "no fastp files")
     ) |>
@@ -232,54 +295,84 @@ techCounts <- techTable |> count(SEQ_TECH, sort = TRUE)
 techSummary <- str_c(glue("{techCounts$SEQ_TECH}: {techCounts$n} samples"), collapse = "; ")
 message(glue("Sequencer technology: {techSummary}"))
 
-tech_error <- function(headline, problem) {
-    errFile <- file.path(rDir, glue("{projNo}_qcRpt02_ERROR.pdf"))
-    page <- fit_table_page(
-        glue("{projNo} QC report: {headline}"),
-        str_c(
-            problem,
-            "The report compares a project only with QC background samples of its own sequencer technology.",
-            glue("Technology from the instrument ID in the fastp file names: {seq_tech_rules()}; other IDs: Unknown;"),
-            "Mixed: one sample with lanes from more than one technology.",
-            glue("Samples by technology: {techSummary}."),
-            sep = "\n"
-        ),
-        techTable |> select(Sample = SAMPLE, Type = TYPE, Instrument = INSTRUMENT, Technology = SEQ_TECH)
-    )
-    write_pdf(list(page), errFile)
-    stop(glue("{problem} See {errFile}"), call. = FALSE)
+techOf <- deframe(techTable |> select(SAMPLE, SEQ_TECH))
+knownTechs <- setdiff(unique(techTable$SEQ_TECH), c("Unknown", "Mixed"))
+noFastp <- techTable |> filter(NO_FASTP)
+mixedSamples <- techTable |> filter(SEQ_TECH == "Mixed")
+crossPairs <- pairing |>
+    mutate(T_TECH = techOf[TUMOR_ID], N_TECH = techOf[NORMAL_ID]) |>
+    filter(T_TECH != N_TECH, T_TECH != "Mixed", N_TECH != "Mixed",
+           !TUMOR_ID %in% noFastp$SAMPLE, !NORMAL_ID %in% noFastp$SAMPLE)
+unknownSamples <- techTable |>
+    filter(SEQ_TECH == "Unknown", !NO_FASTP, len(knownTechs) > 0,
+           !SAMPLE %in% c(crossPairs$TUMOR_ID, crossPairs$NORMAL_ID))
+techProblems <- c(
+    if (nrow(noFastp) > 0) {
+        c("Samples with no fastp files in out/*/bams (their sequencer cannot be told):",
+          as.character(glue_data(noFastp, "  {SAMPLE} ({TYPE})")))
+    },
+    if (nrow(mixedSamples) > 0) {
+        c("Samples with lanes from more than one sequencer technology (their metrics fit no background):",
+          as.character(glue_data(mixedSamples, "  {SAMPLE} ({TYPE}): {INSTRUMENT}")))
+    },
+    if (nrow(crossPairs) > 0) {
+        c("Pairs whose tumor and normal are on different sequencer technologies:",
+          as.character(glue_data(crossPairs, "  {TUMOR_ID} ({T_TECH}) / {NORMAL_ID} ({N_TECH})")))
+    },
+    if (nrow(unknownSamples) > 0) {
+        c(glue("Samples of unknown sequencer technology in a project with ",
+               "{str_c(knownTechs, collapse = ' and ')} samples:"),
+          as.character(glue_data(unknownSamples, "  {SAMPLE} ({TYPE}): {INSTRUMENT}")))
+    }
+)
+if (len(techProblems) > 0) {
+    fatal_report(c(
+        techProblems,
+        glue("Technology from the instrument ID in the fastp file names: {seq_tech_rules()}; other IDs: Unknown."),
+        "Correct the samples or the pairing and rerun the pipeline."
+    ))
+}
+if (len(knownTechs) == 0) {
+    skip_report(glue("no QC background for these samples' sequencer technology (instruments: ",
+                     "{str_c(unique(techTable$INSTRUMENT), collapse = ', ')}; known: {seq_tech_rules()})"))
 }
 
-techs <- unique(techTable$SEQ_TECH)
-if (len(techs) > 1 || identical(techs, "Mixed")) {
-    tech_error("mixed sequencer technologies",
-               "Mixed technology sets cannot be processed together for the report.")
+# One technology: the full report. Two (each pair on one): the per-pair
+# pages only, each pair against its own technology's background.
+techs <- sort(knownTechs)
+mixed <- len(techs) > 1
+if (mixed) {
+    message(glue("Pairs on {str_c(techs, collapse = ' and ')}: per-pair pages only, each against its own technology"))
 }
-if (identical(techs, "Unknown")) {
-    tech_error("unknown sequencer technology",
-               "The sequencer technology of these samples is unknown, so there is no QC background to compare with.")
-}
-seqTech <- techs
+# The project samples and pairs of each technology
+techIds <- map(set_names(techs), \(t) {
+    samples <- techTable |> filter(SEQ_TECH == t) |> pull(SAMPLE)
+    c(samples, pairing |> filter(TUMOR_ID %in% samples) |> pull(PAIR))
+})
 
 #
-# Background: the samples of the project's technology, less the
-# project's own, and the pairs whose tumor and normal both are left
+# Background of each technology: its samples, less the project's own,
+# and the pairs whose tumor and normal both are left
 #
-bgSamples <- qcdb$samples |>
-    distinct(SAMPLE, TYPE) |>
-    semi_join(sample_seq_tech(qcdb$dist$fastp_lanes) |> filter(SEQ_TECH == seqTech), by = "SAMPLE")
-nSelf <- sum(bgSamples$SAMPLE %in% sampleMap$SAMPLE)
-bgSamples <- bgSamples |> filter(!SAMPLE %in% sampleMap$SAMPLE)
-bgPairs <- qcdb$pairs |>
-    filter(TUMOR_ID %in% bgSamples$SAMPLE, NORMAL_ID %in% bgSamples$SAMPLE)
-nBgTumor <- sum(bgSamples$TYPE == "Tumor")
-nBgNormal <- sum(bgSamples$TYPE == "Normal")
-selfText <- if (nSelf > 0) glue(", without the {nSelf} of this project") else ""
-message(glue("QC background, {seqTech} only{selfText}: {nBgTumor} tumors, {nBgNormal} normals, ",
-             "{nrow(bgPairs)} pairs (of {n_distinct(qcdb$samples$SAMPLE)} samples, {nrow(qcdb$pairs)} pairs)"))
-if (nBgTumor == 0 || nBgNormal == 0) {
-    tech_error(glue("no {seqTech} background"),
-               glue("QC background version {qcdb$meta$version} has no {seqTech} tumors or no {seqTech} normals."))
+bgTech <- sample_seq_tech(qcdb$dist$fastp_lanes)
+techBg <- map(set_names(techs), \(t) {
+    bgSamples <- qcdb$samples |>
+        distinct(SAMPLE, TYPE) |>
+        semi_join(bgTech |> filter(SEQ_TECH == t), by = "SAMPLE")
+    nSelf <- sum(bgSamples$SAMPLE %in% sampleMap$SAMPLE)
+    bgSamples <- bgSamples |> filter(!SAMPLE %in% sampleMap$SAMPLE)
+    bgPairs <- qcdb$pairs |>
+        filter(TUMOR_ID %in% bgSamples$SAMPLE, NORMAL_ID %in% bgSamples$SAMPLE)
+    b <- list(bgSamples = bgSamples, bgPairs = bgPairs, nSelf = nSelf,
+              nTumor = sum(bgSamples$TYPE == "Tumor"), nNormal = sum(bgSamples$TYPE == "Normal"))
+    selfText <- if (nSelf > 0) glue(", without the {nSelf} of this project") else ""
+    message(glue("QC background, {t} only{selfText}: {b$nTumor} tumors, {b$nNormal} normals, ",
+                 "{nrow(bgPairs)} pairs (of {n_distinct(qcdb$samples$SAMPLE)} samples, {nrow(qcdb$pairs)} pairs)"))
+    b
+})
+noBg <- names(keep(techBg, \(b) b$nTumor == 0 || b$nNormal == 0))
+if (len(noBg) > 0) {
+    skip_report(glue("QC background version {meta$version} has no {str_c(noBg, collapse = ' or ')} tumors or normals"))
 }
 
 message("Reading project QC")
@@ -300,33 +393,55 @@ projLong <- bind_rows(
         mutate(TYPE = "Pair")
 )
 
-bgLong <- bind_rows(
-    qcdb$sample_metrics_long |>
-        filter(SAMPLE %in% bgSamples$SAMPLE) |>
-        select(SAMPLE, TYPE, METRIC, VALUE) |>
-        add_derived_metrics(c("SAMPLE", "TYPE")) |>
-        select(TYPE, METRIC, VALUE),
-    qcdb$pair_metrics_long |>
-        filter(PAIR %in% bgPairs$PAIR) |>
-        select(TYPE, METRIC, VALUE)
-) |>
-    filter(is.finite(VALUE))
-
 # Metrics not used at all (rsrc/discardMetrics.txt), e.g. bait-based
 # HsMetrics
 discardRe <- read_metric_list(file.path(SDIR, "rsrc", "discardMetrics.txt")) |>
     str_c(collapse = "|")
-bgLong <- bgLong |> filter(!str_detect(METRIC, regex(discardRe)))
 projLong <- projLong |> filter(!str_detect(METRIC, regex(discardRe)))
+techBg <- map(techBg, \(b) {
+    b$bgLong <- bind_rows(
+        qcdb$sample_metrics_long |>
+            filter(SAMPLE %in% b$bgSamples$SAMPLE) |>
+            select(SAMPLE, TYPE, METRIC, VALUE) |>
+            add_derived_metrics(c("SAMPLE", "TYPE")) |>
+            select(TYPE, METRIC, VALUE),
+        qcdb$pair_metrics_long |>
+            filter(PAIR %in% b$bgPairs$PAIR) |>
+            select(TYPE, METRIC, VALUE)
+    ) |>
+        filter(is.finite(VALUE), !str_detect(METRIC, regex(discardRe)))
+    b
+})
+# Every technology's background together: the metric list, units and
+# display names
+bgLong <- map(techBg, "bgLong") |> bind_rows()
 
 #
 # Units, display names and bad sides; background WARN and FAIL limits
-# by type; flag level, percentile and ranking z of each project value
+# by type, per technology; flag level, percentile and ranking z of each
+# project value against the background of its technology
 #
 info <- metric_info(bgLong, projLong, file.path(SDIR, "rsrc", "metricInfo.tsv"))
-stats <- background_stats(bgLong, info)
-limLong <- limit_lines(stats)
-projLong <- score_project(projLong, stats)
+techBg <- map(techBg, \(b) {
+    b$stats <- background_stats(b$bgLong, info)
+    b$limLong <- limit_lines(b$stats)
+    b
+})
+projLong <- techIds |>
+    imap(\(ids, t) score_project(projLong |> filter(SAMPLE %in% ids), techBg[[t]]$stats)) |>
+    bind_rows()
+
+# One technology: its background is the report's background
+if (!mixed) {
+    seqTech <- techs
+    bgSamples <- techBg[[1]]$bgSamples
+    bgPairs <- techBg[[1]]$bgPairs
+    nSelf <- techBg[[1]]$nSelf
+    nBgTumor <- techBg[[1]]$nTumor
+    nBgNormal <- techBg[[1]]$nNormal
+    stats <- techBg[[1]]$stats
+    limLong <- techBg[[1]]$limLong
+}
 
 check_metrics <- function(metrics, file) {
     unknown <- setdiff(metrics, bgLong$METRIC)
@@ -406,9 +521,169 @@ if (nrow(hits) > 0) {
 }
 
 #
-# Pages
+# Sex check (rsrc/qc_sex.R): the sex called from each pair's ChrX and
+# ChrY (Alfred), the sex reported in meta/, and the concordance; one row
+# per pair. Used by the per-pair pages and the summary.
 #
-meta <- qcdb$meta
+projXY <- sex_xy(projSample)
+reported <- read_reported_sex("meta")
+concord <- projLong |>
+    filter(METRIC == "CONPAIR_CONCORDANCE") |>
+    select(PAIR = SAMPLE, CONCORDANCE = VALUE, CONCORD_LEVEL = LEVEL, SCALE_BY)
+sexTbl <- sex_table(projXY, pairing, reported, concord)
+message(glue("Sex: reported sex for {sum(!is.na(sexTbl$REPORTED))} of {nrow(sexTbl)} pairs; ",
+             "{sum(sexTbl$STATUS != 'OK')} pairs with a problem"))
+print(sexTbl, width = 200)
+
+#
+# Per-pair pages (rsrc/qc_pair_*.R): one landscape legal page per pair,
+# with this report's flags, then a table of every flag of each pair, then
+# a legend and glossary page with all the text the pair pages share.
+# Each pair against the background of its technology; with two
+# technologies, the pages are made per technology and put back in the
+# order of the pairing.
+#
+if (!identical(opt$pairs, "no")) {
+    message("Per-pair pages")
+    genesRes <- read_gene_resources(opt$genes %||% QC_GENES_DIR, assay)
+    projSamples <- unique(sampleMap$SAMPLE)
+    # The project's duplicate histograms, GC-bias curves and
+    # missed-variant likelihood, computed as the database computes them
+    # (qcdb/rsrc/qcdb_project_metrics.R); the GC curves with the
+    # database's GC table
+    projDists <- project_sample_dists(outDir, projSamples, qcdb_target_gc(meta, ADAGIO), nCores)
+    projMvlh <- project_gene_mvlh(outDir, mvlh_tumors(pairing, projSample, projPair, sexTbl), genesRes, nCores)
+    pairDist <- pair_distributions(outDir, projSamples, nCores = nCores)
+    sampleMeta <- read_sample_meta("meta")
+    # The background's tables of each technology, as empty tables for a
+    # database without them (versions before 261127); the missed-variant
+    # likelihood of the background pairs' tumors
+    bg_dist <- \(name, samples, empty = NULL) (qcdb$dist[[name]] %||% empty) |> filter(SAMPLE %in% samples)
+    techDists <- map(techBg, \(b) {
+        s <- b$bgSamples$SAMPLE
+        list(
+            bgCoverage = bg_dist("hsm_coverage", s),
+            bgInsertSize = bg_dist("alfred_insert_size", s),
+            bgDupHist = bg_dist("fastp_dup_hist", s, tibble(SAMPLE = character(), DUP_LEVEL = integer(),
+                                                            N_SETS = numeric())),
+            bgGcBias = bg_dist("target_gc_bias", s, tibble(SAMPLE = character(), GC_BIN = numeric(),
+                                                           MEDIAN_NORM_COV = numeric())),
+            bgMvlh = bg_dist("gene_mvlh", s, tibble(SAMPLE = character(), GENE = character(), MVLH = numeric())) |>
+                filter(SAMPLE %in% b$bgPairs$TUMOR_ID)
+        )
+    })
+    # One coverage and insert size axis on every page
+    axisMax <- pair_axis_max(pairDist,
+                             map(techDists, "bgCoverage") |> bind_rows(),
+                             map(techDists, "bgInsertSize") |> bind_rows())
+    techReports <- imap(techIds, \(ids, t) {
+        d <- techDists[[t]]
+        pair_report_pages(list(
+            pairing = pairing |> filter(PAIR %in% ids),
+            projLong = projLong |> filter(SAMPLE %in% ids),
+            bgLong = techBg[[t]]$bgLong,
+            bgSamples = techBg[[t]]$bgSamples,
+            hits = hits |> filter(SAMPLE %in% ids),
+            limLong = techBg[[t]]$limLong,
+            info = info,
+            scanned = scanned,
+            keyDrop = keyDrop,
+            pairDist = pairDist,
+            dists = projDists,
+            mvlh = projMvlh,
+            bgCoverage = d$bgCoverage,
+            bgInsertSize = d$bgInsertSize,
+            bgDupHist = d$bgDupHist,
+            bgGcBias = d$bgGcBias,
+            bgMvlh = d$bgMvlh,
+            qcdbVersion = meta$version,
+            genes = genesRes,
+            sexTbl = sexTbl,
+            sampleMeta = sampleMeta,
+            design = design,
+            axisMax = axisMax,
+            seqTech = if (mixed) t
+        ))
+    })
+    # The pages in the order of the pairing
+    pairPages <- imap(techIds, \(ids, t) set_names(techReports[[t]]$pages, pairing$PAIR[pairing$PAIR %in% ids])) |>
+        unname() |>
+        list_flatten()
+    pairPages <- unname(pairPages[pairing$PAIR])
+    pairFlagTable <- pair_flag_table(hits, pairing, info)
+
+    mvlhGenes <- genesRes$genes |>
+        filter(!is.na(CDS_BASES), CDS_BASES_IN_TARGETS >= MVLH_MIN_IN_TARGETS * CDS_BASES)
+    nMvlh <- map_int(techDists, \(d) n_distinct(d$bgMvlh$SAMPLE))
+    bgCounts <- imap_chr(techBg, \(b, t) glue("{b$nTumor} tumors, {b$nNormal} normals, {nrow(b$bgPairs)} pairs"))
+    glossaryCtx <- list(
+        assay = meta$assay, version = meta$version,
+        background = if (mixed) {
+            # Two lines: the counts of both do not fit after the rest
+            str_c("each pair's own sequencer technology (in its header):\n",
+                  str_c(glue("{names(bgCounts)} {bgCounts}"), collapse = "; "))
+        } else {
+            glue("{techs} only: {bgCounts}")
+        },
+        nSelf = sum(map_int(techBg, "nSelf")),
+        nMvlh = if (mixed) str_c(glue("{nMvlh} {names(nMvlh)}"), collapse = " or ") else nMvlh[[1]],
+        nOncokb = sum(mvlhGenes$ONCOKB),
+        # Two technologies: no summary or flagged file to refer to
+        xlsxName = if (!mixed) basename(xlsxFile),
+        summaryName = if (!mixed) basename(summaryFile)
+    )
+    pairTableTitle <- glue("{projNo} pair QC: flagged metrics")
+    pairTablePages <- if (nrow(pairFlagTable) == 0) {
+        list(text_page(pairTableTitle, "No pair has a FAIL or WARN."))
+    } else {
+        table_pages(pairFlagTable, pairTableTitle,
+                    "Every FAIL and WARN of each pair, by page: FAIL first, then the farthest from the background median.",
+                    maxRows = PAIR_TABLE_ROWS)
+    }
+    pairGlossary <- glossary_page(
+        pair_glossary_entries(glossaryCtx),
+        pair_glossary_keys(),
+        glue("{projNo} pair QC: legend and glossary"),
+        pair_glossary_subtitle(glossaryCtx),
+        dims = GLOSSARY_LANDSCAPE
+    )
+    if (design) {
+        # The box of every element of every page (design_boxes), in inches
+        boxes <- write_pdf(pairPages, file.path(rDir, glue("{projNo}_qcWESRpt_v1_design.pdf")),
+                           width = PAIR_PAGE_WIDTH, height = PAIR_PAGE_HEIGHT,
+                           after = \(i) design_boxes() |> mutate(PAGE = i, .before = 1)) |>
+            bind_rows() |>
+            left_join(pairing |> transmute(PAGE = row_number(), PAIR = str_c(TUMOR_ID, " / ", NORMAL_ID)),
+                      by = "PAGE") |>
+            transmute(Page = PAGE, Pair = PAIR, ID, Left = LEFT, Top = TOP, Right = RIGHT, Bottom = BOTTOM,
+                      Width = WIDTH, Height = HEIGHT)
+        boxFile <- file.path(rDir, glue("{projNo}_qcWESRpt_v1_design_boxes.xlsx"))
+        openxlsx2::wb_workbook() |>
+            add_report_sheet("Boxes (in)", boxes) |>
+            openxlsx2::wb_add_filter(rows = 1, cols = seq_along(boxes)) |>
+            openxlsx2::wb_set_bookview(
+                x_window = XLSX_WINDOW$x, y_window = XLSX_WINDOW$y,
+                window_width = XLSX_WINDOW$width, window_height = XLSX_WINDOW$height
+            ) |>
+            openxlsx2::wb_save(boxFile, overwrite = TRUE)
+        message(glue("Wrote {boxFile} ({nrow(boxes)} rows)"))
+    } else {
+        write_pdf(c(pairPages, pairTablePages, list(pairGlossary)), samplesPdf,
+                  width = PAIR_PAGE_WIDTH, height = PAIR_PAGE_HEIGHT)
+    }
+}
+
+# Two technologies: the summary, full and flagged files compare every
+# sample with one background, so they are not made
+if (mixed) {
+    message(glue("WARNING: {projectId} has pairs on {str_c(techs, collapse = ' and ')}: per-pair pages only, ",
+                 "no summary, full or flagged file"))
+    quit(save = "no", status = 0)
+}
+
+#
+# Summary and full report pages
+#
 nProj <- n_distinct(sampleMap$SAMPLE)
 selfNote <- case_when(
     nSelf == 0 ~ "",
@@ -437,23 +712,14 @@ caption <- str_c(
 )
 
 #
-# Sex check (rsrc/qc_sex.R): ChrX and ChrY of the project and of the
-# background, reported sex from meta/, one row per pair
+# Sex check page (rsrc/qc_sex.R): ChrX and ChrY of the project (sexTbl,
+# above) and of the background
 #
-projXY <- sex_xy(projSample)
 bgXY <- qcdb$sample_metrics_long |>
     filter(SAMPLE %in% bgSamples$SAMPLE, METRIC %in% SEX_METRICS) |>
     select(SAMPLE, TYPE, METRIC, VALUE) |>
     pivot_wider(names_from = METRIC, values_from = VALUE) |>
     sex_xy()
-reported <- read_reported_sex("meta")
-concord <- projLong |>
-    filter(METRIC == "CONPAIR_CONCORDANCE") |>
-    select(PAIR = SAMPLE, CONCORDANCE = VALUE, CONCORD_LEVEL = LEVEL, SCALE_BY)
-sexTbl <- sex_table(projXY, pairing, reported, concord)
-message(glue("Sex: reported sex for {sum(!is.na(sexTbl$REPORTED))} of {nrow(sexTbl)} pairs; ",
-             "{sum(sexTbl$STATUS != 'OK')} pairs with a problem"))
-print(sexTbl, width = 200)
 sexDisplay <- sexTbl |>
     transmute(
         Tumor = TUMOR_ID,
@@ -561,7 +827,6 @@ hitXlsx <- hits |>
         `Bad side` = BAD,
         `Robust z` = round(Z, 2)
     )
-xlsxFile <- file.path(rDir, glue("{projNo}_qcRpt02_flagged.xlsx"))
 fs::dir_create(rDir)
 wb <-openxlsx2::wb_workbook() |>
     add_report_sheet("Flagged", hitXlsx) |>
@@ -628,105 +893,6 @@ glossaryPage <- glossary_page(
     "The terms and marks used in this report, with its limits."
 )
 
-write_pdf(fullPages, file.path(rDir, glue("{projNo}_qcRpt02_full.pdf")))
+write_pdf(fullPages, fullPdf)
 concordPages <- concord_section(glue("{projNo} QC summary: concordance and sex"))
-summaryFile <- file.path(rDir, glue("{projNo}_qcRpt02_summary.pdf"))
 write_pdf(c(keyPages, concordPages, scanPages, hitPages, list(glossaryPage)), summaryFile)
-
-#
-# Per-pair pages (rsrc/qc_pair_*.R): one landscape legal page per pair,
-# with this report's flags, then a table of every flag of each pair, then
-# a legend and glossary page with all the text the pair pages share
-#
-if (!identical(opt$pairs, "no")) {
-    message("Per-pair pages")
-    genesRes <- read_gene_resources(opt$genes %||% QC_GENES_DIR, assay)
-    projSamples <- unique(sampleMap$SAMPLE)
-    # The project's duplicate histograms, GC-bias curves and
-    # missed-variant likelihood, computed as the database computes them
-    # (qcdb/rsrc/qcdb_project_metrics.R); the GC curves with the
-    # database's GC table
-    projDists <- project_sample_dists(outDir, projSamples, qcdb_target_gc(meta, ADAGIO), nCores)
-    projMvlh <- project_gene_mvlh(outDir, mvlh_tumors(pairing, projSample, projPair, sexTbl), genesRes, nCores)
-    # The background's tables, as empty tables for a database without
-    # them (versions before 261127); the missed-variant likelihood of
-    # the background pairs' tumors
-    bg_dist <- \(name, empty = NULL) (qcdb$dist[[name]] %||% empty) |> filter(SAMPLE %in% bgSamples$SAMPLE)
-    bgMvlh <- bg_dist("gene_mvlh", tibble(SAMPLE = character(), GENE = character(), MVLH = numeric())) |>
-        filter(SAMPLE %in% bgPairs$TUMOR_ID)
-    pairReport <- pair_report_pages(list(
-        pairing = pairing,
-        projLong = projLong,
-        bgLong = bgLong,
-        bgSamples = bgSamples,
-        hits = hits,
-        limLong = limLong,
-        info = info,
-        scanned = scanned,
-        keyDrop = keyDrop,
-        pairDist = pair_distributions(outDir, projSamples, nCores = nCores),
-        dists = projDists,
-        mvlh = projMvlh,
-        bgCoverage = bg_dist("hsm_coverage"),
-        bgInsertSize = bg_dist("alfred_insert_size"),
-        bgDupHist = bg_dist("fastp_dup_hist", tibble(SAMPLE = character(), DUP_LEVEL = integer(),
-                                                     N_SETS = numeric())),
-        bgGcBias = bg_dist("target_gc_bias", tibble(SAMPLE = character(), GC_BIN = numeric(),
-                                                    MEDIAN_NORM_COV = numeric())),
-        bgMvlh = bgMvlh,
-        qcdbVersion = meta$version,
-        genes = genesRes,
-        sexTbl = sexTbl,
-        sampleMeta = read_sample_meta("meta"),
-        design = design
-    ))
-    mvlhGenes <- genesRes$genes |>
-        filter(!is.na(CDS_BASES), CDS_BASES_IN_TARGETS >= MVLH_MIN_IN_TARGETS * CDS_BASES)
-    glossaryCtx <- list(
-        assay = meta$assay, version = meta$version, seqTech = seqTech,
-        nTumor = nBgTumor, nNormal = nBgNormal, nPair = nrow(bgPairs), nSelf = nSelf,
-        nMvlh = n_distinct(bgMvlh$SAMPLE),
-        nOncokb = sum(mvlhGenes$ONCOKB),
-        xlsxName = basename(xlsxFile), summaryName = basename(summaryFile)
-    )
-    pairTableTitle <- glue("{projNo} pair QC: flagged metrics")
-    pairTablePages <- if (nrow(pairReport$flagTable) == 0) {
-        list(text_page(pairTableTitle, "No pair has a FAIL or WARN."))
-    } else {
-        table_pages(pairReport$flagTable, pairTableTitle,
-                    "Every FAIL and WARN of each pair, by page: FAIL first, then the farthest from the background median.",
-                    maxRows = PAIR_TABLE_ROWS)
-    }
-    pairGlossary <- glossary_page(
-        pair_glossary_entries(glossaryCtx),
-        pair_glossary_keys(),
-        glue("{projNo} pair QC: legend and glossary"),
-        pair_glossary_subtitle(glossaryCtx),
-        dims = GLOSSARY_LANDSCAPE
-    )
-    if (design) {
-        # The box of every element of every page (design_boxes), in inches
-        boxes <- write_pdf(pairReport$pages, file.path(rDir, glue("{projNo}_qcRpt02_design.pdf")),
-                           width = PAIR_PAGE_WIDTH, height = PAIR_PAGE_HEIGHT,
-                           after = \(i) design_boxes() |> mutate(PAGE = i, .before = 1)) |>
-            bind_rows() |>
-            left_join(pairing |> transmute(PAGE = row_number(), PAIR = str_c(TUMOR_ID, " / ", NORMAL_ID)),
-                      by = "PAGE") |>
-            transmute(Page = PAGE, Pair = PAIR, ID, Left = LEFT, Top = TOP, Right = RIGHT, Bottom = BOTTOM,
-                      Width = WIDTH, Height = HEIGHT)
-        boxFile <- file.path(rDir, glue("{projNo}_qcRpt02_design_boxes.xlsx"))
-        openxlsx2::wb_workbook() |>
-            add_report_sheet("Boxes (in)", boxes) |>
-            openxlsx2::wb_add_filter(rows = 1, cols = seq_along(boxes)) |>
-            openxlsx2::wb_set_bookview(
-                x_window = XLSX_WINDOW$x, y_window = XLSX_WINDOW$y,
-                window_width = XLSX_WINDOW$width, window_height = XLSX_WINDOW$height
-            ) |>
-            openxlsx2::wb_save(boxFile, overwrite = TRUE)
-        message(glue("Wrote {boxFile} ({nrow(boxes)} rows)"))
-    } else {
-        write_pdf(c(pairReport$pages, pairTablePages, list(pairGlossary)),
-                  file.path(rDir, glue("{projNo}_qcRpt02_samples.pdf")),
-                  width = PAIR_PAGE_WIDTH, height = PAIR_PAGE_HEIGHT)
-    }
-}

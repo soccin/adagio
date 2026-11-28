@@ -1,4 +1,4 @@
-# Metrics the BAD scan of the summary QC report (qcReport02.R) looks at:
+# Metrics the BAD scan of the summary QC report (qcWESReportV1.R) looks at:
 # a metric is scanned when it matches one of these regular expressions
 # (and no pattern in anomalyExclude.txt or redundantMetrics.txt). Lines
 # starting with # are ignored.

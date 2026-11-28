@@ -4,7 +4,7 @@
 # Stacked horizontal box plots of QC metrics: the QC background as one
 # box per type (Tumor, Normal, or Pair) and the project's samples as
 # points over the box of their type. Pair metrics of the tumor are drawn
-# as tumor values (draw_type). Used by qcReport02.R; needs
+# as tumor values (draw_type). Used by qcWESReportV1.R; needs
 # qc_metric_info.R.
 #
 # Plot style: colors, marks, theme and axis rules follow the tumor/normal

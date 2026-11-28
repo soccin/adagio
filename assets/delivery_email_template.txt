@@ -9,6 +9,8 @@ Start with the reports in post/reports:
 - Proj_{PROJNO}_SNV_Report01_v4.xlsx: somatic mutations that change the protein, with OncoKB annotation, mutation counts per sample, and genes mutated in more than one sample.
 {FACETS}- Proj_{PROJNO}_facets_v5.xlsx: copy number from FACETS: purity, ploidy, arm-level changes, and genes in focal gains and losses.
 - Proj_{PROJNO}_qcRpt01.pdf: tumor/normal concordance, contamination and coverage.
+{QCWES_SUMMARY}- Proj_{PROJNO}_qcWESRpt_v1_summary.pdf: exome QC of every sample against samples of earlier projects: key metrics, concordance and sex, every flagged metric, and a glossary. Proj_{PROJNO}_qcWESRpt_v1_full.pdf has all the metrics, and Proj_{PROJNO}_qcWESRpt_v1_flagged.xlsx lists the flagged values.
+{QCWES_SAMPLES}- Proj_{PROJNO}_qcWESRpt_v1_samples.pdf: one QC page per tumor/normal pair: coverage, insert size, GC bias, duplicates, copy number QC, and the genes where a variant is most likely to be missed.
 {WGS}- Proj_{PROJNO}_SV_Report01_v8.xlsx: structural variants.
 {WGS}- Proj_{PROJNO}_All_Report01_v2.xlsx: structural variants, mutations and copy number changes combined by sample and by gene.
 

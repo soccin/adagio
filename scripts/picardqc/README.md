@@ -77,11 +77,15 @@ alignment.
 ## Run
 
 `bin/runTempoWESCohort.sh` runs it at the end of a WES run, with
-`-p <PROJECT_ID>`, when nextflow exits 0. It submits the array and
-returns, so the run job ends before the Picard jobs do. Wait for
-them before `deliver.sh`, so the files are delivered. A failure of
-`doPicardQC.sh` is printed in the run log but does not change the run
-script's exit code. It does not depend on `doPost.sh`.
+`-w -p <PROJECT_ID>`, when nextflow exits 0. With `-w` it submits the
+array with `sbatch --wait`, waits for every task to end, then checks
+that every sample has both outputs, and exits 1 with the missing files
+listed if not. So when the run job ends, the Picard files are there.
+`scripts/qcWESReportV1.R` (run by `bin/doPost.sh`) needs them. If
+`doPicardQC.sh` fails, the run job exits 4 (exit 3, a pair missing
+output, takes precedence), so SLURM reports it as failed.
+
+Without `-w` it submits the array and returns.
 
 To run it by hand (a run from before this change, a nextflow failure
 that was resumed by hand, or failed tasks), from the project folder
@@ -92,16 +96,20 @@ that was resumed by hand, or failed tasks), from the project folder
 <adagio>/scripts/picardqc/doPicardQC.sh
 ```
 
+Run it to completion before `bin/doPost.sh`: `doPicardQC.sh -w` returns
+only when the array has ended and every output is there.
+
 The driver reads the run log `out/<PROJECT_ID>/runlog/cmd.sh.log` for
 the mapping file, `TARGETS_BASE` and `REFERENCE_BASE`, writes a sample
 sheet with one row per sample and tool, and submits one SLURM array
-task per row (`runPicardQC.sh`), then returns. An output that already
+task per row (`runPicardQC.sh`), then returns (or with `-w`, waits and
+checks the outputs). An output that already
 exists is skipped, so a run that has the HsMetrics files gets only the
 `asm` tasks. It stops before submitting if any sample is missing a BAM
 or intervals, and only runs on exome runs. `doPicardQC.sh -h` lists the
 options (`-p` project, needed when `out/` holds more than one run; `-t`
 tools; `-c` cap; `-o` output folder; `-s` samples; `-m` tasks at once;
-`-f` redo).
+`-f` redo; `-w` wait and check).
 
 Each task: 1 CPU, 6 GB, 2 h, `cpushort,cmobic_short`. Temp files go to
 `/localscratch/$USER/picardqc/$SLURM_JOB_ID`, mounted over `/tmp` in the
