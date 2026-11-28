@@ -257,12 +257,16 @@ fi
 # Picard QC that Tempo does not run as we want (scripts/picardqc/README.md):
 # CollectHsMetrics without Tempo's 200x coverage cap, and
 # CollectAlignmentSummaryMetrics. Only if nextflow succeeded. It submits
-# a SLURM array writing to $ODIR/post/qc and returns. A failure here is
-# reported but does not change this script's exit code.
+# a SLURM array writing to $ODIR/post/qc, waits for it (-w) and checks
+# that every sample has both outputs. The QC report of doPost.sh needs
+# them, so a failure here fails the run (exit 4, below).
 #
+PICARD_EXIT=0
 if [ "$NF_EXIT" == "0" ]; then
-    $ADIR/scripts/picardqc/doPicardQC.sh -p $PROJECT_ID \
-        || echo -e "\nWARNING: doPicardQC.sh failed; rerun it from $OPWD with -p $PROJECT_ID\n"
+    $ADIR/scripts/picardqc/doPicardQC.sh -w -p $PROJECT_ID || PICARD_EXIT=$?
+    if [ "$PICARD_EXIT" != "0" ]; then
+        echo -e "\nERROR: doPicardQC.sh failed (exit $PICARD_EXIT); rerun it from $OPWD with -w -p $PROJECT_ID\n"
+    fi
 else
     echo -e "\nnextflow exited $NF_EXIT; doPicardQC.sh not run\n"
 fi
@@ -271,8 +275,14 @@ fi
 # Tempo can drop a pair and still finish: a task that fails on every
 # attempt is ignored. Check that every pair has the output of each
 # workflow (written to $ODIR/runlog/pair_check.txt); exit 3 if not, so
-# SLURM reports the job as failed.
+# SLURM reports the job as failed. Exit 4 if only Picard QC failed.
 #
 PAIR_CHECK=0
 Rscript $ADIR/scripts/checkPairOutputs.R $PAIRING $ODIR $WORKFLOWS || PAIR_CHECK=$?
-exit $PAIR_CHECK
+if [ "$PAIR_CHECK" != "0" ]; then
+    exit $PAIR_CHECK
+fi
+if [ "$PICARD_EXIT" != "0" ]; then
+    exit 4
+fi
+exit 0
