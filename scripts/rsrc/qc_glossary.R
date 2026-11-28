@@ -1,7 +1,7 @@
 #
 # qc_glossary.R
 #
-# Glossary page for the summary QC report (qcReport02.R): the terms and
+# Glossary page for the summary QC report (qcWESReportV1.R): the terms and
 # marks used in the report, with this run's limits. Needs
 # qc_metric_info.R, qc_plots.R and qc_sex.R.
 #
@@ -12,7 +12,7 @@
 # always has its first entry under it. Text is wrapped by its measured
 # width, so the page must be built while the PDF device is open:
 # glossary_page() returns a function that builds it (see write_pdf in
-# qcReport02.R). Text is set smaller if it would not fit.
+# qcWESReportV1.R). Text is set smaller if it would not fit.
 #
 
 GLOSSARY_FONT <- 9

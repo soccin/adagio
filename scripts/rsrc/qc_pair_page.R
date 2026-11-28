@@ -2,7 +2,7 @@
 # qc_pair_page.R
 #
 # One landscape legal page (14 x 8.5 in; QSee's is 17 x 10) per
-# tumor/normal pair for qcReport02.R, modeled on Hartwig's QSee report:
+# tumor/normal pair for qcWESReportV1.R, modeled on Hartwig's QSee report:
 #
 #   top    the pair, its status and metadata, then the pair's worst FAIL
 #   left   a table of QC metrics: the pair's values (tumor red, normal
@@ -21,18 +21,18 @@
 #          on the page.
 #
 # After the pair pages: a table of every flag of each pair
-# (pair_flag_table), then the legend and glossary. qcReport02.R writes
-# it all to Proj_<no>_qcRpt02_samples.pdf.
+# (pair_flag_table), then the legend and glossary. qcWESReportV1.R writes
+# it all to Proj_<no>_qcWESRpt_v1_samples.pdf.
 #
 # Flags (rings, shaded cells, the header lines) are the project report's
-# (hits in qcReport02.R): the same metrics, limits and types. Rows of
+# (hits in qcWESReportV1.R): the same metrics, limits and types. Rows of
 # metrics the project report does not scan have no flags.
 #
 # Text that is the same on every page (the background, the marks, the
 # gene lists) is on the legend and glossary page (qc_pair_glossary.R),
 # not on the pair pages.
 #
-# Design mode (qcReport02.R --design) boxes and names every element of
+# Design mode (qcWESReportV1.R --design) boxes and names every element of
 # the page, for layout work (design_mark).
 #
 # Needs qc_metric_info.R, qc_plots.R and qc_pair_data.R.
@@ -363,7 +363,7 @@ table_header <- function() {
 }
 
 #
-# Design mode (qcReport02.R --design), for layout work: every element of
+# Design mode (qcWESReportV1.R --design), for layout work: every element of
 # the page gets a purple box and an ID in its top right corner. H the
 # header; T0, T1, ... the table's text column and B0, B1, ... its box
 # column (0 the column heads, then one per block); P1, P2, ... the cells
@@ -965,9 +965,15 @@ pair_page <- function(p, ctx) {
             if (len(drivers) == 0) glue("No IntOGen drivers for {oncotree}: no * marks"),
         ctx$notes$mvlh
     )
+    # With two technologies in the project, the background's technology
+    # goes after the metadata
+    metaText <- pair_meta_text(tMeta, nMeta, ctx$sexTbl |> filter(PAIR == p$PAIR))
+    if (!is.null(ctx$seqTech)) {
+        metaText <- str_c(c(metaText[metaText != ""], glue("{ctx$seqTech} background")), collapse = "; ")
+    }
     header <- pair_header(
         glue("{p$TUMOR_ID} / {p$NORMAL_ID}: {status}"),
-        pair_meta_text(tMeta, nMeta, ctx$sexTbl |> filter(PAIR == p$PAIR)),
+        metaText,
         worst_flag_line(hits, ctx$labels)
     )
 
@@ -1047,6 +1053,26 @@ pair_flag_table <- function(hits, pairing, info) {
 }
 
 #
+# The x axis ends of the coverage and insert size plots: the 90th
+# percentile of the samples' upper 99% points (upper_quantile), the
+# project's and the background's, rounded up to 50x and 100 bp, at most
+# 1000. pairDist: pair_distributions; bgCoverage, bgInsertSize: the
+# background's dist tables.
+#
+pair_axis_max <- function(pairDist, bgCoverage, bgInsertSize) {
+    list(
+        covMax = c(upper_quantile(pairDist$coverage, "COVERAGE", "HQ_COVERAGE_COUNT"),
+                   upper_quantile(bgCoverage, "COVERAGE", "HQ_COVERAGE_COUNT")) |>
+            quantile(0.9, names = FALSE) |>
+            (\(x) min(1000, ceiling(x / 50) * 50))(),
+        insMax = c(upper_quantile(pairDist$insertSize, "InsertSize", "Count"),
+                   upper_quantile(bgInsertSize, "InsertSize", "Count")) |>
+            quantile(0.9, names = FALSE) |>
+            (\(x) min(1000, ceiling(x / 100) * 100))()
+    )
+}
+
+#
 # All pair pages. inputs: a list with pairing, projLong (with the pair
 # metrics: FACETS, Tempo, Manta), bgLong, bgSamples (SAMPLE, TYPE), hits,
 # limLong, info, scanned, keyDrop, pairDist (pair_distributions), dists
@@ -1054,7 +1080,11 @@ pair_flag_table <- function(hits, pairing, info) {
 # bgInsertSize, bgDupHist, bgGcBias, bgMvlh (the background's dist
 # tables; empty when the database has none), qcdbVersion,
 # genes (gene resources), sexTbl, sampleMeta, and design (TRUE for
-# design mode).
+# design mode). Optional: axisMax (pair_axis_max; default from these
+# pairs and this background), so pages made in more than one call share
+# the axes; seqTech, the background's technology, named in each header
+# (for a project with two technologies). The page flag table
+# (flagTable) numbers the pages from 1 in the order of this pairing.
 #
 pair_report_pages <- function(inputs) {
     with(inputs, {
@@ -1116,15 +1146,11 @@ pair_report_pages <- function(inputs) {
 
         covBin <- 5
         insBin <- 10
-        bgCovSamples <- bgCoverage |> distinct(SAMPLE)
-        covMax <- c(upper_quantile(pairDist$coverage, "COVERAGE", "HQ_COVERAGE_COUNT"),
-                    upper_quantile(bgCoverage, "COVERAGE", "HQ_COVERAGE_COUNT")) |>
-            quantile(0.9, names = FALSE) |>
-            (\(x) min(1000, ceiling(x / 50) * 50))()
-        insMax <- c(upper_quantile(pairDist$insertSize, "InsertSize", "Count"),
-                    upper_quantile(bgInsertSize, "InsertSize", "Count")) |>
-            quantile(0.9, names = FALSE) |>
-            (\(x) min(1000, ceiling(x / 100) * 100))()
+        # inputs$, not the bare names: with() would find a global of the
+        # same name when the list does not have one
+        axis <- inputs$axisMax %||% pair_axis_max(pairDist, bgCoverage, bgInsertSize)
+        covMax <- axis$covMax
+        insMax <- axis$insMax
         covBinned <- bin_fractions(pairDist$coverage, "COVERAGE", "HQ_COVERAGE_COUNT", covBin, covMax)
         insBinned <- bin_fractions(pairDist$insertSize, "InsertSize", "Count", insBin, insMax)
         covBand <- bin_fractions(bgCoverage, "COVERAGE", "HQ_COVERAGE_COUNT", covBin, covMax) |>
@@ -1154,7 +1180,8 @@ pair_report_pages <- function(inputs) {
             dupProj = dup_fractions(dists$fastp_dup_hist), dupBand = dupBand, notes = notes,
             mvlh = mvlh, bgMvlh = bgMvlh |> select(SAMPLE, GENE, MVLH),
             flagVals = flagVals, flagBg = flagBg, flagBoxes = flagBoxes, flagLims = flagLims, info = info,
-            sexTbl = sexTbl, sampleMeta = sampleMeta, design = isTRUE(inputs$design)
+            sexTbl = sexTbl, sampleMeta = sampleMeta, design = isTRUE(inputs$design),
+            seqTech = inputs$seqTech
         )
         pages <- pairing |>
             pmap(\(...) pair_page(list(...), ctx))

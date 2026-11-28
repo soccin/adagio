@@ -13,7 +13,7 @@ The WES IDT v2 background combines two runs:
 - 76 NovaSeq X DMP pairs (`Resources/QCDb/WES/IDT_v2/Version_261125`)
 
 `samples$SEQ_TECH` gives each sample's sequencer technology, as
-`qcReport02.R` computes it, and `PROJECT_ID` its run.
+`qcWESReportV1.R` computes it, and `PROJECT_ID` its run.
 
 ## Build
 

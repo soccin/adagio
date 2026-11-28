@@ -1,7 +1,7 @@
 #
 # buildQCGenes.R
 #
-# Builds the gene resources of the per-pair QC pages (qcReport02.R,
+# Builds the gene resources of the per-pair QC pages (qcWESReportV1.R,
 # rsrc/qc_pair_*.R): the gene lists, the coding bases of each gene, and
 # the exome targets that cover them. Run once per gene list release and
 # target set; see README.md in this folder.

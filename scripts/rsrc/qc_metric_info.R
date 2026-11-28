@@ -1,7 +1,7 @@
 #
 # qc_metric_info.R
 #
-# Per-metric information for the QC report (qcReport02.R): units, the
+# Per-metric information for the QC report (qcWESReportV1.R): units, the
 # display name, the bad side, and the WARN and FAIL limits of the
 # background (see background_stats).
 #

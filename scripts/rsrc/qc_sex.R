@@ -1,7 +1,7 @@
 #
 # qc_sex.R
 #
-# Sex check for qcReport02.R, from Alfred's chromosome map: the reads on
+# Sex check for qcWESReportV1.R, from Alfred's chromosome map: the reads on
 # ChrX and ChrY, observed/expected (a chromosome's share of the mapped
 # reads over its share of the genome). Needs qc_plots.R.
 #

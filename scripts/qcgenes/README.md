@@ -1,7 +1,7 @@
 # Gene resources for the per-pair QC pages (qcgenes)
 
 `buildQCGenes.R` builds the gene lists and gene-to-target maps that the
-per-pair QC pages of `scripts/qcReport02.R` use for the missed-variant
+per-pair QC pages of `scripts/qcWESReportV1.R` use for the missed-variant
 likelihood panels (`scripts/rsrc/qc_pair_data.R`, `gene_mvlh`).
 
 The outputs are not stored in git. They are on shared storage:
@@ -9,7 +9,7 @@ The outputs are not stored in git. They are on shared storage:
     /data1/core001/work/bic/socci/Resources/QCGenes/<version>/
 
 `QC_GENES_DIR` in `scripts/rsrc/qc_pair_data.R` names the version in
-use; `qcReport02.R --genes=DIR` overrides it. The folder's README.md
+use; `qcWESReportV1.R --genes=DIR` overrides it. The folder's README.md
 records where each source file came from.
 
 ## Sources (in `<version>/sources/`)

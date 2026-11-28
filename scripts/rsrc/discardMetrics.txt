@@ -1,4 +1,4 @@
-# Metrics qcReport02.R drops from the background and the project before
+# Metrics qcWESReportV1.R drops from the background and the project before
 # anything is plotted or scanned. One regular expression per line,
 # matched against the QC database column name. Lines starting with #
 # are ignored.
