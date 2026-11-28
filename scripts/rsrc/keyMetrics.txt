@@ -1,4 +1,4 @@
-# Key QC metrics for the summary QC report (qcReport02.R), part A.
+# Key QC metrics for the summary QC report (qcWESReportV1.R), part A.
 # One QC database column name per line; the order here is the plot
 # order, four panels per page. Lines starting with # are ignored.
 #

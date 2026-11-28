@@ -1,56 +1,95 @@
 #!/bin/bash
 
-set -eu
+set -eu -o pipefail
 SDIR="$( cd "$( dirname "$0" )" && pwd )"
 RDIR=$(realpath $SDIR/..)
 
+#
+# Status file, in the project folder (not delivered): RUNNING while this
+# script runs, then OK (with any WARNING lines of the steps) or FAILED
+# (with the step and the end of its output). bin/deliver.sh delivers
+# only when it says OK.
+#
+STATUS=$PWD/post_status.txt
+STEP="start"
+STEP_LOG=$(mktemp "$PWD/.post_step.XXXXXX")
+WARNINGS=()
+
+echo "RUNNING $(date '+%Y-%m-%d %H:%M:%S')" > "$STATUS"
+
+on_exit() {
+    local rc=$1
+    if [ "$rc" != "0" ]; then
+        {
+            echo "FAILED $(date '+%Y-%m-%d %H:%M:%S')"
+            echo "Step: $STEP"
+            echo "Exit: $rc"
+            echo "Last lines of its output:"
+            tail -n 40 "$STEP_LOG"
+        } > "$STATUS"
+        echo -e "\nERROR: doPost.sh failed at: $STEP (exit $rc); see $STATUS"
+        echo -e "This project cannot be delivered until this is resolved and doPost.sh rerun.\n"
+    fi
+    rm -f "$STEP_LOG"
+}
+trap 'on_exit $?' EXIT
+
+# Run one step: print it, keep its output for the status file, and keep
+# its WARNING lines for the end
+run_step() {
+    STEP="$*"
+    echo "=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-="
+    echo "$@"
+    echo
+    "$@" 2>&1 | tee "$STEP_LOG"
+    local w
+    while IFS= read -r w; do
+        WARNINGS+=("$w")
+    done < <(grep "^WARNING" "$STEP_LOG" || true)
+}
+
+STEP="copy pipeline_info"
 mkdir -p post/pipeline_info
 
 cp out/*/pipeline_info/*html post/pipeline_info
 cp out/*/pipeline_info/*txt post/pipeline_info
 cp out/*/pipeline_info/*pdf post/pipeline_info 2>/dev/null || true
 
+STEP="read ASSAY_TYPE from the run log"
 ASSAY=$(cat out/*/runlog/cmd.sh.log | fgrep ASSAY_TYPE | awk '{print $2}')
 
-echo "=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-="
-echo Rscript $RDIR/scripts/report01.R $ASSAY
-echo
-Rscript $RDIR/scripts/report01.R $ASSAY
+run_step Rscript $RDIR/scripts/report01.R $ASSAY
 
-echo "=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-="
-echo Rscript $RDIR/scripts/qcReport01.R
-echo
-Rscript $RDIR/scripts/qcReport01.R
+run_step Rscript $RDIR/scripts/qcReport01.R
 
-if [ "$ASSAY" == "genome" ]; then
-  echo "=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-="
-  echo Rscript $RDIR/scripts/reportSV01.R
-  echo
-  Rscript $RDIR/scripts/reportSV01.R
+# Exome QC against the QC background (scripts/qcWESReportV1.R). It reads
+# the Picard files of scripts/picardqc/doPicardQC.sh, which the WES run
+# script runs and waits for. No background (target or sequencer): a
+# WARNING and no report. An error stops this script: the project cannot
+# be delivered as it is.
+if [ "$ASSAY" == "exome" ]; then
+    run_step Rscript $RDIR/scripts/qcWESReportV1.R
 fi
 
+if [ "$ASSAY" == "genome" ]; then
+    run_step Rscript $RDIR/scripts/reportSV01.R
+fi
+
+STEP="copy the FACETS plots"
 mkdir -p post/plots/facets
 cp $(find out -name '*purity.CNCF.png') post/plots/facets
 
-echo "=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-="
-echo Rscript $RDIR/scripts/reportFacets01.R
-echo
-Rscript $RDIR/scripts/reportFacets01.R
+run_step Rscript $RDIR/scripts/reportFacets01.R
 
 if [ "$ASSAY" == "genome" ]; then
-  echo "=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-="
-  echo Rscript $RDIR/scripts/getWGSStats.R
-  echo
-  Rscript $RDIR/scripts/getWGSStats.R
+    run_step Rscript $RDIR/scripts/getWGSStats.R
 
-  # Combined SV/SNV/CNV report, needs the SV calls so WGS only
-  echo "=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-="
-  echo Rscript $RDIR/scripts/reportAll.R
-  echo
-  Rscript $RDIR/scripts/reportAll.R
-  cp $RDIR/docs/DESCRIPTION_ALL_REPORT.md post/reports
+    # Combined SV/SNV/CNV report, needs the SV calls so WGS only
+    run_step Rscript $RDIR/scripts/reportAll.R
+    cp $RDIR/docs/DESCRIPTION_ALL_REPORT.md post/reports
 fi
 
+STEP="write version.txt"
 CMD_LOG=post/pipeline_info/version.txt
 
 GTAG=$(git --git-dir=$RDIR/.git --work-tree=$RDIR describe --long --tags --dirty="-UNCOMMITED" --always)
@@ -66,3 +105,22 @@ GURL: $GURL
 GTAG: $GTAG
 ASSAY: $ASSAY
 END_VERSION
+
+#
+# Done: OK, with the steps' warnings repeated here so they are not
+# missed in the output above
+#
+{
+    echo "OK $(date '+%Y-%m-%d %H:%M:%S')"
+    for w in "${WARNINGS[@]+"${WARNINGS[@]}"}"; do
+        echo "$w"
+    done
+} > "$STATUS"
+
+echo "=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-=-="
+if [ ${#WARNINGS[@]} -gt 0 ]; then
+    echo "doPost.sh finished with ${#WARNINGS[@]} warning(s):"
+    printf '  %s\n' "${WARNINGS[@]}"
+else
+    echo "doPost.sh finished"
+fi

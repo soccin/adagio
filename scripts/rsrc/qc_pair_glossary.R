@@ -2,7 +2,7 @@
 # qc_pair_glossary.R
 #
 # Legend and glossary page (landscape legal) for the per-pair QC pages
-# of qcReport02.R (rsrc/qc_pair_page.R). Everything that is the same on
+# of qcWESReportV1.R (rsrc/qc_pair_page.R). Everything that is the same on
 # every pair page is here: the QC background (in the subtitle), the
 # marks, the header, the flagged metrics table, the table rows and the
 # plots. The layout is the
@@ -32,18 +32,27 @@ pair_glossary_keys <- function() {
 # The page subtitle: the QC background every box and band is drawn from
 pair_glossary_subtitle <- function(ctx) {
     glue("QC background (boxes and bands): samples of earlier {ctx$assay} projects, QC database version ",
-         "{ctx$version}, {ctx$seqTech} only: {ctx$nTumor} tumors, {ctx$nNormal} normals, {ctx$nPair} pairs.",
-         "{self_text(ctx$nSelf)}")
+         "{ctx$version}, {ctx$background}.{self_text(ctx$nSelf)}")
 }
 
 #
 # Entries: section, term, text, key. The marks come first, as the
-# legend. ctx: assay, version, seqTech, nTumor, nNormal, nPair, nSelf
-# (the background, and the project's samples left out of it), nMvlh
-# (background tumors with a missed-variant likelihood), nOncokb,
-# xlsxName, summaryName.
+# legend. ctx: assay, version, background (its technology and size, e.g.
+# "NovaSeq X only: 152 tumors, 152 normals, 152 pairs"), nSelf (the
+# project's samples left out of it), nMvlh (background tumors with a
+# missed-variant likelihood; a number, or text for two technologies),
+# nOncokb, xlsxName and summaryName (NULL when those files are not made:
+# a project with two technologies).
 #
 pair_glossary_entries <- function(ctx) {
+    hasSummary <- !is.null(ctx$summaryName)
+    sexRef <- if (hasSummary) glue(" (the concordance and sex page of {ctx$summaryName})") else ""
+    sameFlags <- if (hasSummary) {
+        glue(" The same flags as {ctx$summaryName}; {ctx$xlsxName} has them with metric IDs and unrounded values.")
+    } else {
+        ""
+    }
+    axisRef <- if (hasSummary) glue(", the axis type of its panel in {ctx$summaryName}") else ""
     tribble(
         ~section, ~term, ~text, ~key,
         "Marks", "Box",
@@ -85,7 +94,7 @@ pair_glossary_entries <- function(ctx) {
         "Header", "After the title",
         glue("From meta/*_metadata_samples.csv: the patient, the tumor's OncoTree code, and each sample's ",
              "preservation and origin. Then the sex called from the normal, with the problems the sex check ",
-             "finds, if any (the concordance and sex page of {ctx$summaryName})."),
+             "finds, if any{sexRef}."),
         NA,
         "Header", "Worst FAIL, Worst WARN",
         str_c("The type and name of the pair's worst flag: its FAIL farthest from the background median ",
@@ -99,8 +108,7 @@ pair_glossary_entries <- function(ctx) {
         NA,
         "Flagged metrics table", "Rows",
         glue("Every FAIL and WARN of each pair, under the page of the pair: FAIL first, then the farthest from ",
-             "the background median. A normal shared by two pairs is listed under both. The same flags as ",
-             "{ctx$summaryName}; {ctx$xlsxName} has them with metric IDs and unrounded values."),
+             "the background median. A normal shared by two pairs is listed under both.{sameFlags}"),
         NA,
         "Flagged metrics table", "Median, Limit",
         "The median of the QC background of the same type, and the limit the value crossed.", NA,
@@ -197,8 +205,8 @@ pair_glossary_entries <- function(ctx) {
         NA,
         "Plots", "Flagged metrics not in the table",
         glue("Bottom right: every scanned metric with a FAIL or WARN in this pair that is not a table row, ",
-             "worst first, drawn as a table row with its own axis, the axis type of its panel in ",
-             "{ctx$summaryName}. Up to {FLAG_SLOTS}; all are in the flagged metrics table."),
+             "worst first, drawn as a table row with its own axis{axisRef}. Up to {FLAG_SLOTS}; all are in the ",
+             "flagged metrics table."),
         NA,
         "Not on these pages", "Not yet shown",
         str_c("Discordant read pairs, base-quality recalibration, microsatellite errors and tumor-in-normal ",

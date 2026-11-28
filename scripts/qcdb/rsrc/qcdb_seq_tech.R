@@ -7,7 +7,7 @@
 # dist$fastp_lanes$LANE_TAG.
 #
 # Many Picard metrics differ between technologies (strand balance,
-# mismatch and error rates, % aligned, ...), so qcReport02.R compares a
+# mismatch and error rates, % aligned, ...), so qcWESReportV1.R compares a
 # project only with background samples of its own technology.
 #
 # Instrument ID prefix (letters before the serial number) to

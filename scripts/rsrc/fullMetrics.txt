@@ -1,4 +1,4 @@
-# QC metrics for the full QC report (qcReport02.R).
+# QC metrics for the full QC report (qcWESReportV1.R).
 # One QC database column name per line; the order here is the plot
 # order, four panels per page. Lines starting with # are ignored.
 # The Conpair metrics are drawn on the concordance and sex page, not in

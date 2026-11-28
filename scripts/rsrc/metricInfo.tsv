@@ -1,4 +1,4 @@
-# Display name and bad side of QC metrics for qcReport02.R.
+# Display name and bad side of QC metrics for qcWESReportV1.R.
 # METRIC: QC database column name. BAD: the side that counts as bad for
 # the 3 SD rule: low, high or both. LABEL: the name shown in the report.
 # Metrics not listed here are judged on both sides and get a name built
