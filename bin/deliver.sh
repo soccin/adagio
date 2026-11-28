@@ -102,6 +102,26 @@ if [[ -z "$ODIR" ]]; then
     exit
 fi
 
+# Deliver only a project whose doPost.sh finished OK: its status file
+# (post_status.txt, written by doPost.sh) says OK on the first line.
+# Also with -n.
+STATUS=post_status.txt
+if [[ ! -e "$STATUS" ]]; then
+    echo -e "\nERROR: no $STATUS in $(pwd): run bin/doPost.sh first. Nothing delivered.\n"
+    exit 1
+fi
+read -r POST_STATE _ < "$STATUS"
+if [[ "$POST_STATE" != "OK" ]]; then
+    echo -e "\nERROR: doPost.sh did not finish OK ($STATUS):\n"
+    sed 's/^/    /' "$STATUS"
+    echo -e "\nResolve the problem and rerun bin/doPost.sh. Nothing delivered.\n"
+    exit 1
+fi
+if [[ $(wc -l < "$STATUS") -gt 1 ]]; then
+    echo "doPost.sh finished with warnings ($STATUS):"
+    tail -n +2 "$STATUS" | sed 's/^/    /'
+fi
+
 # CURRDIR: trailing /r_NNN on ARG1 as-is; else next after latest in ODIR; else r_001
 CURRDIR=r_001
 if [[ "$ODIR" =~ /r_[0-9]+$ ]]; then
@@ -175,11 +195,29 @@ else
     fi
 fi
 
+# {QCWES_SUMMARY} and {QCWES_SAMPLES} lines (exome QC report,
+# scripts/qcWESReportV1.R) are kept only when that file was made: a
+# project with no QC background has neither, one with two sequencer
+# technologies has only the samples PDF
+QCWES_PREFIX=post/reports/Proj_${PROJNO}_qcWESRpt_v1
+if [[ -e "${QCWES_PREFIX}_summary.pdf" ]]; then
+    QCWES_SUMMARY_SED='s/^{QCWES_SUMMARY}//'
+else
+    QCWES_SUMMARY_SED='/^{QCWES_SUMMARY}/d'
+fi
+if [[ -e "${QCWES_PREFIX}_samples.pdf" ]]; then
+    QCWES_SAMPLES_SED='s/^{QCWES_SAMPLES}//'
+else
+    QCWES_SAMPLES_SED='/^{QCWES_SAMPLES}/d'
+fi
+
 echo
 echo "========================================================================="
 echo
 sed -e "$FACETS_SED" \
   -e "$WGS_SED" \
+  -e "$QCWES_SUMMARY_SED" \
+  -e "$QCWES_SAMPLES_SED" \
   -e "s/{PROJNO}/$PROJNO/g" \
   -e "s/{RUNDIR}/$CURRDIR/g" \
   -e "s/{VERSION}/$VERSION/g" \
