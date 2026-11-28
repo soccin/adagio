@@ -51,19 +51,30 @@ does not copy the mapping and pairing files to `out/<PROJECT_ID>/runlog`,
 run `nfTraceReport.R`, rewrite `cmd.sh.log`, run the pair check
 (`scripts/checkPairOutputs.R PAIRING.tsv out/<PROJECT_ID> WORKFLOWS`,
 which writes `runlog/pair_check.txt`), or, for WES, submit the Picard
-QC jobs (`scripts/picardqc/doPicardQC.sh -p <PROJECT_ID>`, run from the
-project folder).
+QC jobs (`scripts/picardqc/doPicardQC.sh -w -p <PROJECT_ID>`, run from
+the project folder; `-w` waits for them).
 
 ## WES: Picard QC after the run
 
 Tempo runs Picard CollectHsMetrics with a coverage cap of 200, so the
 median target coverage, fold-80 and HS penalties stop at 200x for deeper
 samples, and it does not run CollectAlignmentSummaryMetrics (chimeras,
-mismatch rate). At the end of a WES run, `runTempoWESCohort.sh` submits
-`scripts/picardqc/doPicardQC.sh`, which runs CollectHsMetrics with a cap
-of 1000 and CollectAlignmentSummaryMetrics as a SLURM array and writes
-`out/<PROJECT_ID>/post/qc/`. The run job ends before these jobs do; wait
-for them before `deliver.sh`. See `scripts/picardqc/README.md`.
+mismatch rate). At the end of a WES run, `runTempoWESCohort.sh` runs
+`scripts/picardqc/doPicardQC.sh -w`, which runs CollectHsMetrics with a
+cap of 1000 and CollectAlignmentSummaryMetrics as a SLURM array, writes
+`out/<PROJECT_ID>/post/qc/`, waits for the array, and checks that every
+sample has both files. If not, the run job exits 4. The exome QC report
+of `bin/doPost.sh` (`scripts/qcWESReportV1.R`) needs these files. See
+`scripts/picardqc/README.md`.
+
+## After the run: doPost.sh and deliver.sh
+
+`bin/doPost.sh` writes `post_status.txt` in the project folder: `OK`
+with any warnings, or `FAILED` with the failing step. `bin/deliver.sh`
+delivers only when it says `OK`. A failure means the project cannot be
+delivered as it is; for example, the exome QC report fails when a pair's
+tumor and normal were sequenced on different technologies. Resolve it
+and rerun `doPost.sh`.
 
 The trace, report and timeline files are named by date under
 `out/<PROJECT_ID>/pipeline_info/`, so earlier ones do not need to be moved.
