@@ -1,0 +1,21 @@
+Subject: Project {PROJNO}: exome variant calling results ready
+
+The exome variant calling results for Project {PROJNO} are ready:
+
+    https://bicdelivery.mskcc.org/project/{PROJNO}/adagio/{RUNDIR}
+
+- post/reports: variant reports
+{QCHEAD}- post/qc: QC reports
+- post/docs/output_WES.html: description of the output files
+- tempo: full pipeline output
+
+Descriptions of the outputs and the methods are also online here:
+
+    https://github.com/soccin/adagio/blob/{VERSION}/docs/output_WES.pdf
+    https://github.com/soccin/adagio/blob/{VERSION}/docs/methods.md
+
+BAM files are not included to save space. Let us know if you need them or have any questions.
+
+Nicholas Socci
+Bioinformatics Core
+soccin@mskcc.org

@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Adagio** is a somatic/germline variant calling pipeline wrapper around [Tempo](https://github.com/mskcc/tempo), a Nextflow DSL2 pipeline for tumor-normal WGS/WES analysis. It wraps Tempo with cluster-aware run scripts, custom R post-processing reports, and delivery tooling for MSK BIC.
 
-- Current version: **v3.2.3** (Cordelia)
+- Current version: **v3.2.4** (Cordelia)
 - Tempo submodule at `tempo/` (branch `devs-iris`)
 - Runs on **IRIS** (SLURM) only — see [HPC clusters](#hpc-clusters) for the
   scheduling rules
@@ -19,6 +19,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 adagio/
 ├── tempo/           # Nextflow pipeline submodule (dsl2.nf is the entry point)
 ├── bin/             # Run scripts and helpers
+├── assets/          # Delivery email templates; qcdb/: QC database index and target GC table
 ├── conf/            # Nextflow config overrides per cluster/assay
 ├── scripts/         # R post-processing reports
 │   └── rsrc/        # Shared R source files and reference data (see below)
@@ -36,9 +37,9 @@ lists only the critical open bugs, with their issue numbers.
 | `bin/runTempoWGSBam.sh` | Run WGS from BAMs (SLURM-submittable) |
 | `bin/runTempoWESCohort.sh` | Run WES from FASTQs (SLURM-submittable) |
 | `bin/makeTempoBams.sh` | Tempo alignment only: FASTQs to BQSR BAMs plus a `bamMapping.tsv` (SLURM-submittable) |
-| `bin/doPost.sh` | Run the somatic post-processing R reports after the pipeline completes. Writes `post_status.txt` in the project folder (not delivered): `RUNNING`, then `OK` with the WARNING lines of its steps, or `FAILED` with the failing step and the end of its output |
-| `bin/doGermlinePost.sh` | Run the germline reports |
-| `bin/deliver.sh` | Refuses to deliver (also with `-n`) unless `post_status.txt` starts with `OK`. Delivers results to the next `r_NNN` folder (`-d` for the default path); writes as `svc_core001_bot01` via `dzdo`, with group `grp_hpc_core001` on every file (`rsync --chown`), every folder group-writable with setgid (`--chmod=Dg+ws`), and no macOS `._*` files, and fills the delivery email (`deliveryEmail_<no>_<r_NNN>_<yymmdd>.txt`) from `assets/delivery_email_template.txt`, where lines tagged `{FACETS}` are dropped with `-r`, lines tagged `{WGS}` are kept only when `ASSAY_TYPE` in `cmd.sh.log` is `genome`, and lines tagged `{QCWES_SUMMARY}` and `{QCWES_SAMPLES}` only when `post/reports/Proj_<no>_qcWESRpt_v1_summary.pdf` or `_samples.pdf` exists. `-n` prints the `dzdo` and permissions-database commands instead of running them; the email and `project.yaml` are still written. `-r` skips the FACETS files (`--exclude` of `*facets*` and Tempo's cohort `cna_*`); the MAFs, `sample_data.txt`, MultiQC and the SNV and All reports keep their FACETS columns |
+| `bin/doPost.sh` | Run the somatic post-processing R reports after the pipeline completes. Fails at once unless `ASSAY_TYPE` in `cmd.sh.log` is `exome` or `genome`; copies the assay's output doc, PDF and HTML (`docs/output_WES.*` or `output_WGS.*`), to `post/docs` and removes a `post/pipeline_info/output.html` left by an older run. Writes `post_status.txt` in the project folder (not delivered): `RUNNING`, then `OK` with the WARNING lines of its steps, or `FAILED` with the failing step and the end of its output |
+| `bin/doGermlinePost.sh` | Run the germline reports. Disabled: exits 1 at once until it is brought in line with `doPost.sh` (TO FIX list in its header) |
+| `bin/deliver.sh` | Refuses to deliver (also with `-n`) unless `post_status.txt` starts with `OK`. Delivers results to the next `r_NNN` folder (`-d` for the default path); writes as `svc_core001_bot01` via `dzdo`, with group `grp_hpc_core001` on every file (`rsync --chown`), every folder group-writable with setgid (`--chmod=Dg+ws`), and no macOS `._*` files, and never the internal `*_qcWESRpt_v1_full.pdf` (`--exclude` on both the `out/` and `post` copies) or the BAMs and CRAMs of `Map/sbam` (the `mapping` folder). Stops before writing anything (also with `-n`) unless `ASSAY_TYPE` in `cmd.sh.log` is `exome` or `genome`, and unless a request form, `README.txt` (older projects) or `REQUEST.txt` (newer), is in the project folder or its parent; `bin/readme2yaml.R` reads the first found (same order) into `project.yaml`, and if it fails `deliver.sh` stops before the permissions database step. Also stops before writing anything unless `post/docs/output_<WES|WGS>.pdf` and `.html` exist (rerun `doPost.sh`). Fills the delivery email (`deliveryEmail_<no>_<r_NNN>_<yymmdd>.txt`) from the assay's template, `assets/delivery_email_WES.txt` or `delivery_email_WGS.txt`; the email points to `post/docs` and links the PDF on GitHub (nothing to attach). The email is a short list of folders. Tagged lines: `{MAPPING}` (WGS) kept only when the `mapping` folder is delivered; `{QCHEAD}` (WES, the `post/qc` line) dropped when that folder is empty (no `post/qc/Proj_<no>_qcWESRpt_v1_summary.pdf` or `_samples.pdf`, and `-r`), with a WARNING whenever neither PDF exists. `-n` prints the `dzdo` and permissions-database commands instead of running them; the email and `project.yaml` are still written. `-r` skips the FACETS files (`--exclude` of `*facets*` and Tempo's cohort `cna_*`); the MAFs, `sample_data.txt`, MultiQC and the SNV and All reports keep their FACETS columns |
 | `bin/deliverGermline.sh` | Deliver germline results, also as `svc_core001_bot01` with group `grp_hpc_core001` and no `._*` files |
 | `bin/clean.sh` | Remove run outputs from the project folder |
 
@@ -53,16 +54,23 @@ Nextflow config files:
 
 All scripts run from the project directory (where `out/` lives). `doPost.sh`
 runs the first seven (`qcWESReportV1.R` for exomes only, after
-`qcReport01.R`); `doGermlinePost.sh` runs the germline reports.
+`qcReport01.R`); `doGermlinePost.sh` runs the germline reports (disabled
+for now; see its header).
+
+Output folders: mutation, copy number and SV reports go to
+`post/reports`; every QC output, PDF and xlsx, to `post/qc`; FACETS
+plots and segment files to `post/plots/facets`. The project-level
+`post/qc` is not `out/<PROJECT_ID>/post/qc`, where `doPicardQC.sh`
+writes the Picard files.
 
 | Script | Output |
 |--------|--------|
 | `report01.R <ASSAY>` | Main somatic mutation Excel report |
-| `qcReport01.R` | QC metrics report and FACETS QC report |
-| `qcWESReportV1.R` | Exomes only: QC against the QC background database (`qcdb/`), `Proj_<no>_qcWESRpt_v1_{summary,full,samples}.pdf` and `_flagged.xlsx`; needs the Picard files in `post/qc`. One sequencer technology: every file. NovaSeq X and NovaSeq 6000 pairs: the samples PDF only, each pair against its own technology. No background (target other than `idt_v2`, unknown sequencer): a WARNING, no report, exit 0. Fatal, so `doPost.sh` fails and the project cannot be delivered: a sample with no fastp files, a sample with lanes on two technologies, a pair whose tumor and normal differ in technology, unknown-technology samples among known ones, or a missing Picard file. Removes its own earlier outputs first. See its header |
+| `qcReport01.R <ASSAY>` | FACETS QC report (`post/qc/Proj_<no>_facetsQCRpt_v1.xlsx`), and for genomes only the QC metrics report (`post/qc/Proj_<no>_qcRpt01.pdf`); for exomes it makes no PDF and removes one left by an earlier run |
+| `qcWESReportV1.R` | Exomes only: QC against the QC background database (`qcdb/`), `Proj_<no>_qcWESRpt_v1_{summary,samples}.pdf` and `_flagged.xlsx` in `post/qc`, and the internal R&D report `_full.pdf` in `out/<PROJECT_ID>/post/qc` (not delivered: `deliver.sh` excludes it); needs the Picard files in `out/<PROJECT_ID>/post/qc`. One sequencer technology: every file. NovaSeq X and NovaSeq 6000 pairs: the samples PDF only, each pair against its own technology. No background (target other than `idt_v2`, unknown sequencer): a WARNING, no report, exit 0; the delivery then has no QC PDF. Fatal, so `doPost.sh` fails and the project cannot be delivered: a sample with no fastp files, a sample with lanes on two technologies, a pair whose tumor and normal differ in technology, unknown-technology samples among known ones, or a missing Picard file. Removes its own earlier outputs first. See its header |
 | `reportFacets01.R` | Copy number / Facets report |
 | `reportSV01.R` | Somatic SV report (WGS only) |
-| `getWGSStats.R` | WGS coverage stats (WGS only) |
+| `getWGSStats.R` | WGS coverage stats (WGS only): xlsx and PDF in `post/qc` |
 | `reportAll.R` | Combined SV/SNV/CNV report (WGS only) |
 | `reportGerm01.R` | Germline SNV report |
 | `reportGermSV01.R` | Germline SV report (WGS only) |
@@ -70,18 +78,29 @@ runs the first seven (`qcWESReportV1.R` for exomes only, after
 | `nfTraceReport.R` | Nextflow trace analysis (runs automatically post-pipeline) |
 | `checkPairOutputs.R` | Checks that every pair in the pairing file has the output of each workflow and writes `runlog/pair_check.txt`; the run scripts call it last and exit 3 if a pair is missing output |
 | `picardqc/doPicardQC.sh` | WES only; `runTempoWESCohort.sh` runs it with `-w` when nextflow exits 0, which waits for the array and checks that every sample has both outputs; if not, the run job exits 4 (the pair check's 3 takes precedence). By hand: `-p PROJECT_ID`, `-w` to wait. A SLURM array, one task per sample and tool, of Picard CollectHsMetrics with `COVERAGE_CAP 1000` (Tempo uses 200, which caps the median coverage, fold-80 and HS penalties) and CollectAlignmentSummaryMetrics (Tempo does not run it); writes `out/<PROJECT_ID>/post/qc/<SAMPLE>.hs_metrics.txt` and `<SAMPLE>.asm.txt`. See `scripts/picardqc/README.md` |
-| `qcdb/buildQCDb.R` | Builds the QC background database (`.rds`) from one or more finished runs (`--out=DIR1,DIR2`); reads HsMetrics and AlignmentSummaryMetrics from `post/qc`, and the per-target GC table in `assets/qcdb/` (made by `qcdb/makeTargetGC.R`). The `.rds` files are not in git; `assets/qcdb/qcdb_index.tsv` lists them. See `scripts/qcdb/README.md` |
+| `qcdb/buildQCDb.R` | Builds the QC background database (`.rds`) from one or more finished runs (`--out=DIR1,DIR2`); reads HsMetrics and AlignmentSummaryMetrics from `out/<PROJECT_ID>/post/qc`, and the per-target GC table in `assets/qcdb/` (made by `qcdb/makeTargetGC.R`). The `.rds` files are not in git; `assets/qcdb/qcdb_index.tsv` lists them. See `scripts/qcdb/README.md` |
+| `qcgenes/buildQCGenes.R` | Builds the gene lists and gene-to-target maps for the missed-variant panel of the per-pair QC pages, from OncoKB, Hartwig, IntOGen and OncoTree. The outputs are not in git (OncoKB terms): they are in `/data1/core001/work/bic/socci/Resources/QCGenes/<version>`, and `QC_GENES_DIR` in `rsrc/qc_pair_data.R` names the version in use. See `scripts/qcgenes/README.md` |
 
 `<SAMPLE>.hs_metrics.txt` exists twice in a run that has the rerun:
 Tempo's under `out/*/bams/` (cap 200) and the rerun under
 `out/*/post/qc/` (cap 1000). Code that searches `out/` for these files
 must name the folder; `qcReport01.R` reads only `bams/`.
 
-The delivery email template (`assets/delivery_email_template.txt`) names
-the SNV, FACETS and whole-genome report lines with their report version
-numbers (v4, v5, v8, v2) and the exome QC report by its file names
-(`qcWESRpt_v1`), so the template has to be updated when one of
-those versions changes.
+Delivery docs are per assay. The output doc is built by
+`docs/MAKE_DOCS.sh` from the assay part (`docs/output_WES.md` or
+`output_WGS.md`) followed by the shared part (`docs/output.md`: SNV,
+FACETS and FACETS QC reports, plots, pipeline info) into
+`docs/output_{WES,WGS}.{pdf,html}`, which are committed (the emails
+link the PDF on GitHub at the run's release tag; `doPost.sh` copies
+both into `post/docs`); rerun it after editing any of the three `.md`
+files. Text that holds for both assays
+goes in `output.md`. The docs name the reports with their version
+numbers (SNV v4, FACETS v5, SV v8, All v2, `qcWESRpt_v1`, `WGSStats_v1`,
+`facetsQCRpt_v1`), so update them when one of those versions changes.
+The email templates (`assets/delivery_email_WES.txt`,
+`delivery_email_WGS.txt`) are kept brief: they list folders, not files,
+and point to the output doc. `docs/methods.md` is one file for both
+assays.
 
 Shared R utilities in `scripts/rsrc/`:
 - `read_tempo_sv.R` — parses Tempo `.final.bedpe` SV files
@@ -90,6 +109,13 @@ Shared R utilities in `scripts/rsrc/`:
 - `check_pairs.R` — the per-pair output file of each workflow and the
   check for pairs missing it, used by `checkPairOutputs.R` and by the
   `MissingPairs` sheets of the WES reports
+- `qc_metric_info.R` (flag rules), `qc_plots.R`, `qc_sex.R`,
+  `qc_glossary.R`, `qc_pair_page.R`, `qc_pair_data.R`,
+  `qc_pair_glossary.R` — the exome QC report (`qcWESReportV1.R`): the
+  WARN and FAIL rules, background box plots, sex check, glossary pages
+  and per-pair pages. Its metric lists are in `metricInfo.tsv`,
+  `keyMetrics.txt`, `fullMetrics.txt`, `scanMetrics.txt`,
+  `anomalyExclude.txt`, `redundantMetrics.txt` and `discardMetrics.txt`
 - `facets_rules.R` — the only definition of the FACETS sample rule
   (`|dipLogR| < 0.5`) and focal rule (segment <= 1 Mb); run
   `test_facets_rules.R` after changing it
@@ -202,7 +228,7 @@ Both scripts support `--workflows=W1,W2,...` to replace defaults and `--add-work
 
 ```bash
 bin/doPost.sh          # somatic reports for the ASSAY_TYPE in the run log
-bin/doGermlinePost.sh  # germline reports
+bin/doGermlinePost.sh  # germline reports (disabled for now; see its header)
 scripts/picardqc/doPicardQC.sh -w  # WES: uncapped HsMetrics and AlignmentSummaryMetrics; the WES run script runs it and waits, so only needed by hand
 ```
 

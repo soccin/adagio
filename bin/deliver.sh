@@ -117,6 +117,23 @@ if [[ "$POST_STATE" != "OK" ]]; then
     echo -e "\nResolve the problem and rerun bin/doPost.sh. Nothing delivered.\n"
     exit 1
 fi
+# The request form, which bin/readme2yaml.R reads for project.yaml (the
+# permissions database): README.txt (older projects) or REQUEST.txt
+# (newer), here or in the parent folder; the same list and order as
+# readme2yaml.R. Checked before anything is delivered. Also with -n.
+REQUEST_FORM=""
+for f in README.txt REQUEST.txt ../README.txt ../REQUEST.txt; do
+    if [[ -e "$f" ]]; then
+        REQUEST_FORM=$f
+        break
+    fi
+done
+if [[ -z "$REQUEST_FORM" ]]; then
+    echo -e "\nERROR: no README.txt or REQUEST.txt in $(pwd) or its parent: needed for project.yaml. Nothing delivered.\n"
+    exit 1
+fi
+echo "REQUEST_FORM=$REQUEST_FORM"
+
 if [[ $(wc -l < "$STATUS") -gt 1 ]]; then
     echo "doPost.sh finished with warnings ($STATUS):"
     tail -n +2 "$STATUS" | sed 's/^/    /'
@@ -138,6 +155,32 @@ echo "ODIR=$ODIR"
 echo "CURRDIR=$CURRDIR"
 echo "REDACT_FACETS=$REDACT_FACETS"
 
+eval $(cat out/*/runlog/cmd.sh.log  | fgrep PROJECT_ID | sed 's/: /=/')
+eval $(cat out/*/runlog/cmd.sh.log  | fgrep GTAG: | sed 's/: /=/')
+eval $(cat out/*/runlog/cmd.sh.log  | fgrep ASSAY_TYPE: | sed 's/: /=/')
+
+# Each assay has its own email template (assets/delivery_email_WES.txt,
+# _WGS.txt) and output doc, so any other ASSAY_TYPE stops here, before
+# anything is delivered. Also with -n.
+case "$ASSAY_TYPE" in
+    exome)  ASSAY_TAG=WES ;;
+    genome) ASSAY_TAG=WGS ;;
+    *)
+        echo -e "\nERROR: ASSAY_TYPE='$ASSAY_TYPE' in out/*/runlog/cmd.sh.log; must be exome or genome. Nothing delivered.\n"
+        exit 1
+        ;;
+esac
+EMAIL_TEMPLATE=$RDIR/assets/delivery_email_${ASSAY_TAG}.txt
+echo "ASSAY_TYPE=$ASSAY_TYPE ($ASSAY_TAG)"
+
+# The email points to the output doc in post/docs (bin/doPost.sh copies
+# it there); a post folder made before that has none
+OUTPUT_DOC=post/docs/output_${ASSAY_TAG}.pdf
+if [[ ! -e "$OUTPUT_DOC" || ! -e "${OUTPUT_DOC%.pdf}.html" ]]; then
+    echo -e "\nERROR: no $OUTPUT_DOC or .html: rerun bin/doPost.sh. Nothing delivered.\n"
+    exit 1
+fi
+
 # -r: skip the FACETS files: the per-pair facets/ folders, Tempo's
 # cohort cna_* files (SomaticAggregateFacets), post/plots/facets and
 # the *_facets_v5 and *_facetsQCRpt_v1 reports. Files that only carry
@@ -150,12 +193,13 @@ fi
 
 asbot mkdir -p "$ODIR/$CURRDIR/tempo"
 
-asbot "${RSYNC[@]}" --exclude="*.ba[mi]" --exclude="*.snp_pileup.gz" --exclude="*germline*" "${FACETS_EXCLUDES[@]}" out/ "$ODIR/$CURRDIR/tempo"
-asbot "${RSYNC[@]}" "${FACETS_EXCLUDES[@]}" post "$ODIR/$CURRDIR"
+# The full exome QC PDF is an internal R&D report, never delivered.
+# scripts/qcWESReportV1.R writes it to out/<ID>/post/qc; the post copy
+# excludes it too in case an older run left one there
+INTERNAL_EXCLUDES=(--exclude="*_qcWESRpt_v1_full.pdf")
 
-eval $(cat out/*/runlog/cmd.sh.log  | fgrep PROJECT_ID | sed 's/: /=/')
-eval $(cat out/*/runlog/cmd.sh.log  | fgrep GTAG: | sed 's/: /=/')
-eval $(cat out/*/runlog/cmd.sh.log  | fgrep ASSAY_TYPE: | sed 's/: /=/')
+asbot "${RSYNC[@]}" --exclude="*.ba[mi]" --exclude="*.snp_pileup.gz" --exclude="*germline*" "${INTERNAL_EXCLUDES[@]}" "${FACETS_EXCLUDES[@]}" out/ "$ODIR/$CURRDIR/tempo"
+asbot "${RSYNC[@]}" "${INTERNAL_EXCLUDES[@]}" "${FACETS_EXCLUDES[@]}" post "$ODIR/$CURRDIR"
 
 # Bare project number for the email: the template adds "Proj_" itself
 PROJNO=${PROJECT_ID#Proj_}
@@ -168,64 +212,79 @@ else
     echo "WARNING: cannot get version from GTAG=$GTAG; fix doc link in email"
 fi
 
+# The SMap alignment output (WGS), when the reads were aligned here.
+# No alignment files: BAMs and SMap's (Sarek's) CRAMs
+MAPPING=0
 if [ -e "Map/sbam" ]; then
   asbot mkdir -p "$ODIR/$CURRDIR/mapping"
-  asbot "${RSYNC[@]}" --exclude="*.ba[mi]" Map/sbam/ "$ODIR/$CURRDIR/mapping"
+  asbot "${RSYNC[@]}" --exclude="*.ba[mi]" --exclude="*.cram" --exclude="*.crai" Map/sbam/ "$ODIR/$CURRDIR/mapping"
+  MAPPING=1
 fi
 
 if [ -e "Map/out/metrics" ]; then
   asbot mkdir -p "$ODIR/$CURRDIR/mapping"
   asbot "${RSYNC[@]}" Map/out/metrics "$ODIR/$CURRDIR/mapping"
+  MAPPING=1
 fi
 
-# Tagged email lines, so the email lists only what was delivered:
-# {FACETS} lines are dropped with -r, {WGS} lines are kept only for
-# genome runs. The tag is removed from the lines that are kept.
-if [[ "$REDACT_FACETS" -eq 1 ]]; then
-    FACETS_SED='/^{FACETS}/d'
+# The email is a short list of folders; the output doc in post/docs
+# describes the files. Tagged lines are kept (tag removed) only when the
+# folder was delivered:
+#   {MAPPING} (WGS): the mapping folder
+#   {QCHEAD} (WES): post/qc, which is empty when there is no exome QC
+#     report (no QC background, scripts/qcWESReportV1.R) and -r drops
+#     the FACETS QC report
+if [[ "$MAPPING" -eq 1 ]]; then
+    MAPPING_SED='s/^{MAPPING}//'
 else
-    FACETS_SED='s/^{FACETS}//'
-fi
-if [[ "$ASSAY_TYPE" == "genome" ]]; then
-    WGS_SED='s/^{WGS}//'
-else
-    WGS_SED='/^{WGS}/d'
-    if [[ "$ASSAY_TYPE" != "exome" ]]; then
-        echo "WARNING: ASSAY_TYPE=$ASSAY_TYPE in cmd.sh.log; whole-genome reports left out of email"
-    fi
+    MAPPING_SED='/^{MAPPING}/d'
 fi
 
-# {QCWES_SUMMARY} and {QCWES_SAMPLES} lines (exome QC report,
-# scripts/qcWESReportV1.R) are kept only when that file was made: a
-# project with no QC background has neither, one with two sequencer
-# technologies has only the samples PDF
-QCWES_PREFIX=post/reports/Proj_${PROJNO}_qcWESRpt_v1
-if [[ -e "${QCWES_PREFIX}_summary.pdf" ]]; then
-    QCWES_SUMMARY_SED='s/^{QCWES_SUMMARY}//'
-else
-    QCWES_SUMMARY_SED='/^{QCWES_SUMMARY}/d'
+QCWES_PREFIX=post/qc/Proj_${PROJNO}_qcWESRpt_v1
+NO_QCWES=0
+if [[ "$ASSAY_TAG" == "WES" && ! -e "${QCWES_PREFIX}_summary.pdf" && ! -e "${QCWES_PREFIX}_samples.pdf" ]]; then
+    NO_QCWES=1
 fi
-if [[ -e "${QCWES_PREFIX}_samples.pdf" ]]; then
-    QCWES_SAMPLES_SED='s/^{QCWES_SAMPLES}//'
-else
-    QCWES_SAMPLES_SED='/^{QCWES_SAMPLES}/d'
+QCHEAD_SED='s/^{QCHEAD}//'
+if [[ "$NO_QCWES" -eq 1 && "$REDACT_FACETS" -eq 1 ]]; then
+    QCHEAD_SED='/^{QCHEAD}/d'
 fi
+
+EMAIL=deliveryEmail_${PROJNO}_${CURRDIR}_$(date +%y%m%d).txt
 
 echo
 echo "========================================================================="
 echo
-sed -e "$FACETS_SED" \
-  -e "$WGS_SED" \
-  -e "$QCWES_SUMMARY_SED" \
-  -e "$QCWES_SAMPLES_SED" \
+sed -e "$MAPPING_SED" \
+  -e "$QCHEAD_SED" \
   -e "s/{PROJNO}/$PROJNO/g" \
   -e "s/{RUNDIR}/$CURRDIR/g" \
   -e "s/{VERSION}/$VERSION/g" \
-  $RDIR/assets/delivery_email_template.txt \
-  | tee deliveryEmail_${PROJNO}_${CURRDIR}_$(date +%y%m%d).txt
+  "$EMAIL_TEMPLATE" \
+  | tee "$EMAIL"
+echo "========================================================================="
+echo
+echo "Email: $EMAIL"
+if [[ "$NO_QCWES" -eq 1 ]]; then
+    echo "WARNING: no exome QC report (no QC background) in this delivery"
+fi
+if grep -q '{[A-Z_]*}' "$EMAIL"; then
+    echo "WARNING: tags left in $EMAIL; fix them before sending:"
+    grep -n '{[A-Z_]*}' "$EMAIL" | sed 's/^/    /'
+fi
+echo
 
 BIC_DELIVERY=$HOME/Code/BIC/Delivery/Version2j
-Rscript $SDIR/readme2yaml.R adagio $CURRDIR
+if ! Rscript $SDIR/readme2yaml.R adagio $CURRDIR; then
+    echo -e "\nERROR: readme2yaml.R failed, so no project.yaml: the permissions database was not updated."
+    if [[ "$DRYRUN" -eq 1 ]]; then
+        echo -e "DRY RUN: nothing was delivered. Fix the problem and rerun deliver.sh."
+    fi
+    echo -e "Without -n the files are already in $ODIR/$CURRDIR; fix the problem, then rerun from this folder:"
+    echo -e "    Rscript $SDIR/readme2yaml.R adagio $CURRDIR"
+    echo -e "    python3.8 $BIC_DELIVERY/authorization_db/init_impact_project_permissions.py -p project.yaml\n"
+    exit 1
+fi
 
 PERMS=$BIC_DELIVERY/authorization_db/init_impact_project_permissions.py
 if [[ "$DRYRUN" -eq 1 ]]; then

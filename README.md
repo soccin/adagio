@@ -4,7 +4,7 @@ A derivation of [_Tempo_](https://github.com/mskcc/tempo).
 
 Some nice [adagios](https://open.spotify.com/playlist/3o1pG5q6H3FadR6zmeNBTo?si=48d2b7228a754dc0).
 
-## Version: v3.2.3
+## Version: v3.2.4
 
 Cordelia: current tempo submodule at `a7ecd35a` (branch `devs-iris`).
 
@@ -75,6 +75,14 @@ delivers only when it says `OK`. A failure means the project cannot be
 delivered as it is; for example, the exome QC report fails when a pair's
 tumor and normal were sequenced on different technologies. Resolve it
 and rerun `doPost.sh`.
+
+Exomes and genomes have separate delivery docs. `doPost.sh` copies the
+assay's output doc (`docs/output_WES.pdf` and `.html`, or `output_WGS`)
+to `post/docs`, and `deliver.sh` writes the delivery email from the
+assay's template (`assets/delivery_email_WES.txt` or
+`delivery_email_WGS.txt`), which points to it; there is nothing to
+attach. `docs/MAKE_DOCS.sh` builds those docs from `docs/output_WES.md`
+or `output_WGS.md` plus the shared `docs/output.md`.
 
 The trace, report and timeline files are named by date under
 `out/<PROJECT_ID>/pipeline_info/`, so earlier ones do not need to be moved.
