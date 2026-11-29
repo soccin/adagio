@@ -130,8 +130,9 @@ if (!grepl("^Proj_", proj_no)) {
   proj_no <- cc("Proj", proj_no)
 }
 
+# Both outputs (xlsx and PDF) are QC, so they go to post/qc
 output_file <- cc(proj_no, "WGSStats", "v1.xlsx")
-output_dir <- "post/reports"
+output_dir <- "post/qc"
 fs::dir_create(output_dir)
 
 # Write outputs

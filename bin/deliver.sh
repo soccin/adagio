@@ -150,8 +150,13 @@ fi
 
 asbot mkdir -p "$ODIR/$CURRDIR/tempo"
 
-asbot "${RSYNC[@]}" --exclude="*.ba[mi]" --exclude="*.snp_pileup.gz" --exclude="*germline*" "${FACETS_EXCLUDES[@]}" out/ "$ODIR/$CURRDIR/tempo"
-asbot "${RSYNC[@]}" "${FACETS_EXCLUDES[@]}" post "$ODIR/$CURRDIR"
+# The full exome QC PDF is an internal R&D report, never delivered.
+# scripts/qcWESReportV1.R writes it to out/<ID>/post/qc; the post copy
+# excludes it too in case an older run left one there
+INTERNAL_EXCLUDES=(--exclude="*_qcWESRpt_v1_full.pdf")
+
+asbot "${RSYNC[@]}" --exclude="*.ba[mi]" --exclude="*.snp_pileup.gz" --exclude="*germline*" "${INTERNAL_EXCLUDES[@]}" "${FACETS_EXCLUDES[@]}" out/ "$ODIR/$CURRDIR/tempo"
+asbot "${RSYNC[@]}" "${INTERNAL_EXCLUDES[@]}" "${FACETS_EXCLUDES[@]}" post "$ODIR/$CURRDIR"
 
 eval $(cat out/*/runlog/cmd.sh.log  | fgrep PROJECT_ID | sed 's/: /=/')
 eval $(cat out/*/runlog/cmd.sh.log  | fgrep GTAG: | sed 's/: /=/')
@@ -198,8 +203,8 @@ fi
 # {QCWES_SUMMARY} and {QCWES_SAMPLES} lines (exome QC report,
 # scripts/qcWESReportV1.R) are kept only when that file was made: a
 # project with no QC background has neither, one with two sequencer
-# technologies has only the samples PDF
-QCWES_PREFIX=post/reports/Proj_${PROJNO}_qcWESRpt_v1
+# technologies has only the samples PDF. The QC reports are in post/qc
+QCWES_PREFIX=post/qc/Proj_${PROJNO}_qcWESRpt_v1
 if [[ -e "${QCWES_PREFIX}_summary.pdf" ]]; then
     QCWES_SUMMARY_SED='s/^{QCWES_SUMMARY}//'
 else

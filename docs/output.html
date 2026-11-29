@@ -45,15 +45,15 @@ the others are made for exome and genome projects.</p>
 │   ├── reports
 │   │   ├── Proj_&lt;no&gt;_SNV_Report01_v4.xlsx
 │   │   ├── Proj_&lt;no&gt;_facets_v5.xlsx
-│   │   ├── Proj_&lt;no&gt;_facetsQCRpt_v1.xlsx
-│   │   ├── Proj_&lt;no&gt;_qcRpt01.pdf
-│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_summary.pdf     (exomes)
-│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_full.pdf        (exomes)
-│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_flagged.xlsx    (exomes)
-│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_samples.pdf     (exomes)
 │   │   ├── Proj_&lt;no&gt;_SV_Report01_v8.xlsx         (WGS)
 │   │   ├── Proj_&lt;no&gt;_All_Report01_v2.xlsx        (WGS)
-│   │   ├── DESCRIPTION_ALL_REPORT.md             (WGS)
+│   │   └── DESCRIPTION_ALL_REPORT.md             (WGS)
+│   ├── qc
+│   │   ├── Proj_&lt;no&gt;_qcRpt01.pdf                 (WGS)
+│   │   ├── Proj_&lt;no&gt;_facetsQCRpt_v1.xlsx
+│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_summary.pdf     (exomes)
+│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_flagged.xlsx    (exomes)
+│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_samples.pdf     (exomes)
 │   │   ├── Proj_&lt;no&gt;_WGSStats_v1.xlsx            (WGS)
 │   │   └── Proj_&lt;no&gt;_WGSStats_v1.pdf             (WGS)
 │   ├── plots
@@ -101,7 +101,9 @@ adagio on the same BAMs with a coverage cap of 1000x. Tempo’s files in
 <code>bams</code> use Picard’s default cap of 200x, so for samples
 covered deeper than 200x their median target coverage stops at 200 and
 the fold-80 base penalty and HS penalties can be off. Use the files in
-<code>post/qc</code> for these metrics.</li>
+<code>post/qc</code> for these metrics. This is
+<code>tempo/&lt;no&gt;/post/qc</code>, not the QC report folder
+<code>post/qc</code> described below.</li>
 <li><code>pipeline_info</code>: Nextflow run reports.</li>
 <li><code>runlog</code>: the run command, copies of the input mapping
 and pairing files, and <code>pair_check.txt</code>, which lists any
@@ -111,6 +113,10 @@ workflow.</li>
 <p>To save space, the BAM and snp-pileup files are not delivered. If you
 need them, please contact us.</p>
 <h2 id="post-folder">Post Folder</h2>
+<p>The mutation, copy number and structural variant reports are in
+<code>post/reports</code>. The QC reports, PDF and Excel, are in
+<code>post/qc</code>. The FACETS plots and segment files are in
+<code>post/plots/facets</code>.</p>
 <h3 id="snv-report-proj_no_snv_report01_v4.xlsx">SNV Report
 (<code>Proj_&lt;no&gt;_SNV_Report01_v4.xlsx</code>)</h3>
 <p>Somatic mutations from Tempo’s filtered cohort MAF
@@ -202,10 +208,8 @@ failed. A <code>MissingPairs</code> sheet is added when a pair in the
 pairing file has no FACETS output.</p>
 <h3 id="qc-report-proj_no_qcrpt01.pdf">QC Report
 (<code>Proj_&lt;no&gt;_qcRpt01.pdf</code>)</h3>
-<p>Plots of Conpair tumor/normal concordance and contamination for each
-pair. For exomes, it also plots target coverage from CollectHsMetrics
-(mean target coverage, fraction of targets with zero coverage, fraction
-of target bases at 20x and 100x), with caution and fail lines. When a
+<p>WGS only; exomes get the exome QC reports below instead. Plots of
+Conpair tumor/normal concordance and contamination for each pair. When a
 pair in the pairing file has no Conpair output, a last page lists
 it.</p>
 <h3 id="exome-qc-reports-proj_no_qcwesrpt_v1_">Exome QC Reports
@@ -222,8 +226,6 @@ with a glossary of its terms and marks.</p>
 <li><code>Proj_&lt;no&gt;_qcWESRpt_v1_summary.pdf</code>: the key
 metrics, a concordance and sex check page, every other metric with a
 FAIL, and a table of every FAIL and WARN.</li>
-<li><code>Proj_&lt;no&gt;_qcWESRpt_v1_full.pdf</code>: the same
-comparison for the full list of metrics.</li>
 <li><code>Proj_&lt;no&gt;_qcWESRpt_v1_flagged.xlsx</code>: the table of
 every FAIL and WARN, with metric IDs and unrounded values.</li>
 <li><code>Proj_&lt;no&gt;_qcWESRpt_v1_samples.pdf</code>: one page per
@@ -233,9 +235,10 @@ and duplicate frequency plots, and the tumor’s genes where a variant is
 most likely to be missed. Then a table of every flag of each pair.</li>
 </ul>
 <p>These reports are not made when there is no QC background for the
-project’s target set or sequencer. When a project has pairs on both
-sequencer technologies, only the samples PDF is made, and each pair is
-compared with the background of its own technology.</p>
+project’s target set or sequencer; the project then has no QC PDF. When
+a project has pairs on both sequencer technologies, only the samples PDF
+is made, and each pair is compared with the background of its own
+technology.</p>
 <h3 id="wgs-reports">WGS Reports</h3>
 <ul>
 <li><code>Proj_&lt;no&gt;_SV_Report01_v8.xlsx</code>: somatic structural
@@ -246,8 +249,9 @@ were called, <code>README_NoSVs.txt</code> is written instead.</li>
 <li><code>Proj_&lt;no&gt;_All_Report01_v2.xlsx</code>: SVs, mutations
 and focal copy number changes combined by sample and by gene.
 <code>DESCRIPTION_ALL_REPORT.md</code> explains it.</li>
-<li><code>Proj_&lt;no&gt;_WGSStats_v1.xlsx</code> and <code>.pdf</code>:
-whole-genome coverage and alignment statistics for each sample.</li>
+<li><code>Proj_&lt;no&gt;_WGSStats_v1.xlsx</code> and <code>.pdf</code>
+(in <code>post/qc</code>): whole-genome coverage and alignment
+statistics for each sample.</li>
 </ul>
 <h3 id="plots-and-segmentation-files-plotsfacets">Plots and Segmentation
 Files (<code>plots/facets</code>)</h3>

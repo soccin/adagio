@@ -19,15 +19,15 @@ whole-genome projects; the others are made for exome and genome projects.
 │   ├── reports
 │   │   ├── Proj_<no>_SNV_Report01_v4.xlsx
 │   │   ├── Proj_<no>_facets_v5.xlsx
-│   │   ├── Proj_<no>_facetsQCRpt_v1.xlsx
-│   │   ├── Proj_<no>_qcRpt01.pdf
-│   │   ├── Proj_<no>_qcWESRpt_v1_summary.pdf     (exomes)
-│   │   ├── Proj_<no>_qcWESRpt_v1_full.pdf        (exomes)
-│   │   ├── Proj_<no>_qcWESRpt_v1_flagged.xlsx    (exomes)
-│   │   ├── Proj_<no>_qcWESRpt_v1_samples.pdf     (exomes)
 │   │   ├── Proj_<no>_SV_Report01_v8.xlsx         (WGS)
 │   │   ├── Proj_<no>_All_Report01_v2.xlsx        (WGS)
-│   │   ├── DESCRIPTION_ALL_REPORT.md             (WGS)
+│   │   └── DESCRIPTION_ALL_REPORT.md             (WGS)
+│   ├── qc
+│   │   ├── Proj_<no>_qcRpt01.pdf                 (WGS)
+│   │   ├── Proj_<no>_facetsQCRpt_v1.xlsx
+│   │   ├── Proj_<no>_qcWESRpt_v1_summary.pdf     (exomes)
+│   │   ├── Proj_<no>_qcWESRpt_v1_flagged.xlsx    (exomes)
+│   │   ├── Proj_<no>_qcWESRpt_v1_samples.pdf     (exomes)
 │   │   ├── Proj_<no>_WGSStats_v1.xlsx            (WGS)
 │   │   └── Proj_<no>_WGSStats_v1.pdf             (WGS)
 │   ├── plots
@@ -75,7 +75,8 @@ describes these files:
   use Picard's default cap of 200x, so for samples covered deeper than
   200x their median target coverage stops at 200 and the fold-80 base
   penalty and HS penalties can be off. Use the files in `post/qc` for
-  these metrics.
+  these metrics. This is `tempo/<no>/post/qc`, not the QC report
+  folder `post/qc` described below.
 - `pipeline_info`: Nextflow run reports.
 - `runlog`: the run command, copies of the input mapping and pairing
   files, and `pair_check.txt`, which lists any tumor/normal pair in the
@@ -85,6 +86,10 @@ To save space, the BAM and snp-pileup files are not delivered. If you
 need them, please contact us.
 
 ## Post Folder
+
+The mutation, copy number and structural variant reports are in
+`post/reports`. The QC reports, PDF and Excel, are in `post/qc`. The
+FACETS plots and segment files are in `post/plots/facets`.
 
 ### SNV Report (`Proj_<no>_SNV_Report01_v4.xlsx`)
 
@@ -170,11 +175,9 @@ FACETS output.
 
 ### QC Report (`Proj_<no>_qcRpt01.pdf`)
 
-Plots of Conpair tumor/normal concordance and contamination for each pair.
-For exomes, it also plots target coverage from CollectHsMetrics (mean
-target coverage, fraction of targets with zero coverage, fraction of
-target bases at 20x and 100x), with caution and fail lines. When a pair
-in the pairing file has no Conpair output, a last page lists it.
+WGS only; exomes get the exome QC reports below instead. Plots of
+Conpair tumor/normal concordance and contamination for each pair. When
+a pair in the pairing file has no Conpair output, a last page lists it.
 
 ### Exome QC Reports (`Proj_<no>_qcWESRpt_v1_*`)
 
@@ -190,8 +193,6 @@ of its terms and marks.
 - `Proj_<no>_qcWESRpt_v1_summary.pdf`: the key metrics, a concordance
   and sex check page, every other metric with a FAIL, and a table of
   every FAIL and WARN.
-- `Proj_<no>_qcWESRpt_v1_full.pdf`: the same comparison for the full
-  list of metrics.
 - `Proj_<no>_qcWESRpt_v1_flagged.xlsx`: the table of every FAIL and
   WARN, with metric IDs and unrounded values.
 - `Proj_<no>_qcWESRpt_v1_samples.pdf`: one page per tumor/normal pair,
@@ -201,7 +202,7 @@ of its terms and marks.
   to be missed. Then a table of every flag of each pair.
 
 These reports are not made when there is no QC background for the
-project's target set or sequencer. When a project has pairs on both
+project's target set or sequencer; the project then has no QC PDF. When a project has pairs on both
 sequencer technologies, only the samples PDF is made, and each pair is
 compared with the background of its own technology.
 
@@ -215,8 +216,8 @@ compared with the background of its own technology.
 - `Proj_<no>_All_Report01_v2.xlsx`: SVs, mutations and focal copy number
   changes combined by sample and by gene. `DESCRIPTION_ALL_REPORT.md`
   explains it.
-- `Proj_<no>_WGSStats_v1.xlsx` and `.pdf`: whole-genome coverage and
-  alignment statistics for each sample.
+- `Proj_<no>_WGSStats_v1.xlsx` and `.pdf` (in `post/qc`): whole-genome
+  coverage and alignment statistics for each sample.
 
 ### Plots and Segmentation Files (`plots/facets`)
 

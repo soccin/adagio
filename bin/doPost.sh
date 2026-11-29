@@ -60,13 +60,14 @@ ASSAY=$(cat out/*/runlog/cmd.sh.log | fgrep ASSAY_TYPE | awk '{print $2}')
 
 run_step Rscript $RDIR/scripts/report01.R $ASSAY
 
-run_step Rscript $RDIR/scripts/qcReport01.R
+# FACETS QC table; the QC PDF (qcRpt01.pdf) only for genomes
+run_step Rscript $RDIR/scripts/qcReport01.R $ASSAY
 
 # Exome QC against the QC background (scripts/qcWESReportV1.R). It reads
 # the Picard files of scripts/picardqc/doPicardQC.sh, which the WES run
 # script runs and waits for. No background (target or sequencer): a
-# WARNING and no report. An error stops this script: the project cannot
-# be delivered as it is.
+# WARNING and no report, so the delivery has no QC PDF. An error stops
+# this script: the project cannot be delivered as it is.
 if [ "$ASSAY" == "exome" ]; then
     run_step Rscript $RDIR/scripts/qcWESReportV1.R
 fi
