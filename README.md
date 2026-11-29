@@ -76,5 +76,12 @@ delivered as it is; for example, the exome QC report fails when a pair's
 tumor and normal were sequenced on different technologies. Resolve it
 and rerun `doPost.sh`.
 
+Exomes and genomes have separate delivery docs. `deliver.sh` writes the
+delivery email from the assay's template (`assets/delivery_email_WES.txt`
+or `delivery_email_WGS.txt`) and prints the output doc to attach
+(`docs/output_WES.pdf` or `output_WGS.pdf`). `docs/MAKE_DOCS.sh` builds
+those docs from `docs/output_WES.md` or `output_WGS.md` plus the shared
+`docs/output.md`.
+
 The trace, report and timeline files are named by date under
 `out/<PROJECT_ID>/pipeline_info/`, so earlier ones do not need to be moved.

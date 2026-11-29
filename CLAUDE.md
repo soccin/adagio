@@ -36,9 +36,9 @@ lists only the critical open bugs, with their issue numbers.
 | `bin/runTempoWGSBam.sh` | Run WGS from BAMs (SLURM-submittable) |
 | `bin/runTempoWESCohort.sh` | Run WES from FASTQs (SLURM-submittable) |
 | `bin/makeTempoBams.sh` | Tempo alignment only: FASTQs to BQSR BAMs plus a `bamMapping.tsv` (SLURM-submittable) |
-| `bin/doPost.sh` | Run the somatic post-processing R reports after the pipeline completes. Writes `post_status.txt` in the project folder (not delivered): `RUNNING`, then `OK` with the WARNING lines of its steps, or `FAILED` with the failing step and the end of its output |
+| `bin/doPost.sh` | Run the somatic post-processing R reports after the pipeline completes. Fails at once unless `ASSAY_TYPE` in `cmd.sh.log` is `exome` or `genome`; copies the assay's output doc (`docs/output_WES.html` or `output_WGS.html`) to `post/pipeline_info/output.html`. Writes `post_status.txt` in the project folder (not delivered): `RUNNING`, then `OK` with the WARNING lines of its steps, or `FAILED` with the failing step and the end of its output |
 | `bin/doGermlinePost.sh` | Run the germline reports |
-| `bin/deliver.sh` | Refuses to deliver (also with `-n`) unless `post_status.txt` starts with `OK`. Delivers results to the next `r_NNN` folder (`-d` for the default path); writes as `svc_core001_bot01` via `dzdo`, with group `grp_hpc_core001` on every file (`rsync --chown`), every folder group-writable with setgid (`--chmod=Dg+ws`), and no macOS `._*` files, and never the internal `*_qcWESRpt_v1_full.pdf` (`--exclude` on both the `out/` and `post` copies), and fills the delivery email (`deliveryEmail_<no>_<r_NNN>_<yymmdd>.txt`) from `assets/delivery_email_template.txt`, where lines tagged `{FACETS}` are dropped with `-r`, lines tagged `{WGS}` are kept only when `ASSAY_TYPE` in `cmd.sh.log` is `genome`, and lines tagged `{QCWES_SUMMARY}` and `{QCWES_SAMPLES}` only when `post/qc/Proj_<no>_qcWESRpt_v1_summary.pdf` or `_samples.pdf` exists. `-n` prints the `dzdo` and permissions-database commands instead of running them; the email and `project.yaml` are still written. `-r` skips the FACETS files (`--exclude` of `*facets*` and Tempo's cohort `cna_*`); the MAFs, `sample_data.txt`, MultiQC and the SNV and All reports keep their FACETS columns |
+| `bin/deliver.sh` | Refuses to deliver (also with `-n`) unless `post_status.txt` starts with `OK`. Delivers results to the next `r_NNN` folder (`-d` for the default path); writes as `svc_core001_bot01` via `dzdo`, with group `grp_hpc_core001` on every file (`rsync --chown`), every folder group-writable with setgid (`--chmod=Dg+ws`), and no macOS `._*` files, and never the internal `*_qcWESRpt_v1_full.pdf` (`--exclude` on both the `out/` and `post` copies) or the BAMs and CRAMs of `Map/sbam` (the `mapping` folder). Stops before writing anything (also with `-n`) unless `ASSAY_TYPE` in `cmd.sh.log` is `exome` or `genome`. Fills the delivery email (`deliveryEmail_<no>_<r_NNN>_<yymmdd>.txt`) from the assay's template, `assets/delivery_email_WES.txt` or `delivery_email_WGS.txt`, and prints the output doc to attach (`docs/output_WES.pdf` or `output_WGS.pdf`). Tagged lines: `{FACETS}` (both) dropped with `-r`; `{MAPPING}` (WGS) kept only when the `mapping` folder is delivered; `{QCWES_SUMMARY}` and `{QCWES_SAMPLES}` (WES) only when `post/qc/Proj_<no>_qcWESRpt_v1_summary.pdf` or `_samples.pdf` exists, with a WARNING when neither does; `{QCHEAD}` (WES, the QC list header) dropped when no QC line is left (neither PDF, and `-r`). `-n` prints the `dzdo` and permissions-database commands instead of running them; the email and `project.yaml` are still written. `-r` skips the FACETS files (`--exclude` of `*facets*` and Tempo's cohort `cna_*`); the MAFs, `sample_data.txt`, MultiQC and the SNV and All reports keep their FACETS columns |
 | `bin/deliverGermline.sh` | Deliver germline results, also as `svc_core001_bot01` with group `grp_hpc_core001` and no `._*` files |
 | `bin/clean.sh` | Remove run outputs from the project folder |
 
@@ -83,11 +83,17 @@ Tempo's under `out/*/bams/` (cap 200) and the rerun under
 `out/*/post/qc/` (cap 1000). Code that searches `out/` for these files
 must name the folder; `qcReport01.R` reads only `bams/`.
 
-The delivery email template (`assets/delivery_email_template.txt`) names
-the SNV, FACETS and whole-genome report lines with their report version
-numbers (v4, v5, v8, v2) and the exome QC report by its file names
-(`qcWESRpt_v1`), so the template has to be updated when one of
-those versions changes.
+Delivery docs are per assay. The output doc is built by
+`docs/MAKE_DOCS.sh` from the assay part (`docs/output_WES.md` or
+`output_WGS.md`) followed by the shared part (`docs/output.md`: SNV,
+FACETS and FACETS QC reports, plots, pipeline info) into
+`docs/output_{WES,WGS}.{pdf,html}`, which are committed; rerun it after
+editing any of the three `.md` files. Text that holds for both assays
+goes in `output.md`. The email templates (`assets/delivery_email_WES.txt`,
+`delivery_email_WGS.txt`) name the reports with their version numbers
+(SNV v4, FACETS v5, SV v8, All v2, `qcWESRpt_v1`, `WGSStats_v1`,
+`facetsQCRpt_v1`), so update both templates and the docs when one of
+those versions changes. `docs/methods.md` is one file for both assays.
 
 Shared R utilities in `scripts/rsrc/`:
 - `read_tempo_sv.R` — parses Tempo `.final.bedpe` SV files
