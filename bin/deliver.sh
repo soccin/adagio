@@ -227,45 +227,27 @@ if [ -e "Map/out/metrics" ]; then
   MAPPING=1
 fi
 
-# Tagged email lines, so the email lists only what was delivered. The
-# tag is removed from the lines that are kept. Both templates:
-# {FACETS} lines are dropped with -r. WGS template: the {MAPPING} line
-# is kept only when the mapping folder was delivered
-if [[ "$REDACT_FACETS" -eq 1 ]]; then
-    FACETS_SED='/^{FACETS}/d'
-else
-    FACETS_SED='s/^{FACETS}//'
-fi
+# The email is a short list of folders; the output doc in post/docs
+# describes the files. Tagged lines are kept (tag removed) only when the
+# folder was delivered:
+#   {MAPPING} (WGS): the mapping folder
+#   {QCHEAD} (WES): post/qc, which is empty when there is no exome QC
+#     report (no QC background, scripts/qcWESReportV1.R) and -r drops
+#     the FACETS QC report
 if [[ "$MAPPING" -eq 1 ]]; then
     MAPPING_SED='s/^{MAPPING}//'
 else
     MAPPING_SED='/^{MAPPING}/d'
 fi
 
-# WES template: the {QCWES_SUMMARY} and {QCWES_SAMPLES} lines (exome QC
-# report, scripts/qcWESReportV1.R) are kept only when that file was
-# made: a project with no QC background has neither, one with two
-# sequencer technologies has only the samples PDF. The QC reports are
-# in post/qc
 QCWES_PREFIX=post/qc/Proj_${PROJNO}_qcWESRpt_v1
-if [[ -e "${QCWES_PREFIX}_summary.pdf" ]]; then
-    QCWES_SUMMARY_SED='s/^{QCWES_SUMMARY}//'
-else
-    QCWES_SUMMARY_SED='/^{QCWES_SUMMARY}/d'
+NO_QCWES=0
+if [[ "$ASSAY_TAG" == "WES" && ! -e "${QCWES_PREFIX}_summary.pdf" && ! -e "${QCWES_PREFIX}_samples.pdf" ]]; then
+    NO_QCWES=1
 fi
-if [[ -e "${QCWES_PREFIX}_samples.pdf" ]]; then
-    QCWES_SAMPLES_SED='s/^{QCWES_SAMPLES}//'
-else
-    QCWES_SAMPLES_SED='/^{QCWES_SAMPLES}/d'
-fi
-
-# WES template: the {QCHEAD} line (the QC list header) and the blank
-# line after it are dropped when no QC line is left: no exome QC report
-# and, with -r, no FACETS QC report. cat -s then squeezes the blank
-# lines left around the empty list
 QCHEAD_SED='s/^{QCHEAD}//'
-if [[ "$ASSAY_TAG" == "WES" && ! -e "${QCWES_PREFIX}_summary.pdf" && ! -e "${QCWES_PREFIX}_samples.pdf" && "$REDACT_FACETS" -eq 1 ]]; then
-    QCHEAD_SED='/^{QCHEAD}/{N;d}'
+if [[ "$NO_QCWES" -eq 1 && "$REDACT_FACETS" -eq 1 ]]; then
+    QCHEAD_SED='/^{QCHEAD}/d'
 fi
 
 EMAIL=deliveryEmail_${PROJNO}_${CURRDIR}_$(date +%y%m%d).txt
@@ -273,22 +255,18 @@ EMAIL=deliveryEmail_${PROJNO}_${CURRDIR}_$(date +%y%m%d).txt
 echo
 echo "========================================================================="
 echo
-sed -e "$FACETS_SED" \
-  -e "$MAPPING_SED" \
-  -e "$QCWES_SUMMARY_SED" \
-  -e "$QCWES_SAMPLES_SED" \
+sed -e "$MAPPING_SED" \
   -e "$QCHEAD_SED" \
   -e "s/{PROJNO}/$PROJNO/g" \
   -e "s/{RUNDIR}/$CURRDIR/g" \
   -e "s/{VERSION}/$VERSION/g" \
   "$EMAIL_TEMPLATE" \
-  | cat -s \
   | tee "$EMAIL"
 echo "========================================================================="
 echo
 echo "Email: $EMAIL"
-if [[ "$ASSAY_TAG" == "WES" && ! -e "${QCWES_PREFIX}_summary.pdf" && ! -e "${QCWES_PREFIX}_samples.pdf" ]]; then
-    echo "WARNING: no exome QC report (no QC background), so the email lists none"
+if [[ "$NO_QCWES" -eq 1 ]]; then
+    echo "WARNING: no exome QC report (no QC background) in this delivery"
 fi
 if grep -q '{[A-Z_]*}' "$EMAIL"; then
     echo "WARNING: tags left in $EMAIL; fix them before sending:"
