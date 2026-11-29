@@ -160,8 +160,8 @@ eval $(cat out/*/runlog/cmd.sh.log  | fgrep GTAG: | sed 's/: /=/')
 eval $(cat out/*/runlog/cmd.sh.log  | fgrep ASSAY_TYPE: | sed 's/: /=/')
 
 # Each assay has its own email template (assets/delivery_email_WES.txt,
-# _WGS.txt) and output doc (docs/output_WES.pdf, _WGS.pdf), so any other
-# ASSAY_TYPE stops here, before anything is delivered. Also with -n.
+# _WGS.txt) and output doc, so any other ASSAY_TYPE stops here, before
+# anything is delivered. Also with -n.
 case "$ASSAY_TYPE" in
     exome)  ASSAY_TAG=WES ;;
     genome) ASSAY_TAG=WGS ;;
@@ -171,8 +171,15 @@ case "$ASSAY_TYPE" in
         ;;
 esac
 EMAIL_TEMPLATE=$RDIR/assets/delivery_email_${ASSAY_TAG}.txt
-OUTPUT_DOC=$RDIR/docs/output_${ASSAY_TAG}.pdf
 echo "ASSAY_TYPE=$ASSAY_TYPE ($ASSAY_TAG)"
+
+# The email points to the output doc in post/docs (bin/doPost.sh copies
+# it there); a post folder made before that has none
+OUTPUT_DOC=post/docs/output_${ASSAY_TAG}.pdf
+if [[ ! -e "$OUTPUT_DOC" || ! -e "${OUTPUT_DOC%.pdf}.html" ]]; then
+    echo -e "\nERROR: no $OUTPUT_DOC or .html: rerun bin/doPost.sh. Nothing delivered.\n"
+    exit 1
+fi
 
 # -r: skip the FACETS files: the per-pair facets/ folders, Tempo's
 # cohort cna_* files (SomaticAggregateFacets), post/plots/facets and
@@ -280,7 +287,6 @@ sed -e "$FACETS_SED" \
 echo "========================================================================="
 echo
 echo "Email: $EMAIL"
-echo "Attach: $OUTPUT_DOC"
 if [[ "$ASSAY_TAG" == "WES" && ! -e "${QCWES_PREFIX}_summary.pdf" && ! -e "${QCWES_PREFIX}_samples.pdf" ]]; then
     echo "WARNING: no exome QC report (no QC background), so the email lists none"
 fi

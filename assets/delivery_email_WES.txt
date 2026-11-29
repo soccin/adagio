@@ -22,10 +22,9 @@ Also in the delivery:
 
 BAM files are not included to save space; let us know if you need them.
 
-The attached output_WES.pdf describes every file and column. It and the methods are also online:
+post/docs/output_WES.pdf (also as output_WES.html) describes every file and column. It and the methods are also online:
 
-    https://github.com/soccin/adagio/blob/{VERSION}/docs/output_WES.md
-    https://github.com/soccin/adagio/blob/{VERSION}/docs/output.md
+    https://github.com/soccin/adagio/blob/{VERSION}/docs/output_WES.pdf
     https://github.com/soccin/adagio/blob/{VERSION}/docs/methods.md
 
 If you have questions, or would like other tables or plots, please let us know.
