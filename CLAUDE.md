@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Adagio** is a somatic/germline variant calling pipeline wrapper around [Tempo](https://github.com/mskcc/tempo), a Nextflow DSL2 pipeline for tumor-normal WGS/WES analysis. It wraps Tempo with cluster-aware run scripts, custom R post-processing reports, and delivery tooling for MSK BIC.
 
-- Current version: **v3.2.3** (Cordelia)
+- Current version: **v3.2.4** (Cordelia)
 - Tempo submodule at `tempo/` (branch `devs-iris`)
 - Runs on **IRIS** (SLURM) only — see [HPC clusters](#hpc-clusters) for the
   scheduling rules
@@ -19,6 +19,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 adagio/
 ├── tempo/           # Nextflow pipeline submodule (dsl2.nf is the entry point)
 ├── bin/             # Run scripts and helpers
+├── assets/          # Delivery email templates; qcdb/: QC database index and target GC table
 ├── conf/            # Nextflow config overrides per cluster/assay
 ├── scripts/         # R post-processing reports
 │   └── rsrc/        # Shared R source files and reference data (see below)
@@ -53,7 +54,8 @@ Nextflow config files:
 
 All scripts run from the project directory (where `out/` lives). `doPost.sh`
 runs the first seven (`qcWESReportV1.R` for exomes only, after
-`qcReport01.R`); `doGermlinePost.sh` runs the germline reports.
+`qcReport01.R`); `doGermlinePost.sh` runs the germline reports (disabled
+for now; see its header).
 
 Output folders: mutation, copy number and SV reports go to
 `post/reports`; every QC output, PDF and xlsx, to `post/qc`; FACETS
@@ -77,6 +79,7 @@ writes the Picard files.
 | `checkPairOutputs.R` | Checks that every pair in the pairing file has the output of each workflow and writes `runlog/pair_check.txt`; the run scripts call it last and exit 3 if a pair is missing output |
 | `picardqc/doPicardQC.sh` | WES only; `runTempoWESCohort.sh` runs it with `-w` when nextflow exits 0, which waits for the array and checks that every sample has both outputs; if not, the run job exits 4 (the pair check's 3 takes precedence). By hand: `-p PROJECT_ID`, `-w` to wait. A SLURM array, one task per sample and tool, of Picard CollectHsMetrics with `COVERAGE_CAP 1000` (Tempo uses 200, which caps the median coverage, fold-80 and HS penalties) and CollectAlignmentSummaryMetrics (Tempo does not run it); writes `out/<PROJECT_ID>/post/qc/<SAMPLE>.hs_metrics.txt` and `<SAMPLE>.asm.txt`. See `scripts/picardqc/README.md` |
 | `qcdb/buildQCDb.R` | Builds the QC background database (`.rds`) from one or more finished runs (`--out=DIR1,DIR2`); reads HsMetrics and AlignmentSummaryMetrics from `out/<PROJECT_ID>/post/qc`, and the per-target GC table in `assets/qcdb/` (made by `qcdb/makeTargetGC.R`). The `.rds` files are not in git; `assets/qcdb/qcdb_index.tsv` lists them. See `scripts/qcdb/README.md` |
+| `qcgenes/buildQCGenes.R` | Builds the gene lists and gene-to-target maps for the missed-variant panel of the per-pair QC pages, from OncoKB, Hartwig, IntOGen and OncoTree. The outputs are not in git (OncoKB terms): they are in `/data1/core001/work/bic/socci/Resources/QCGenes/<version>`, and `QC_GENES_DIR` in `rsrc/qc_pair_data.R` names the version in use. See `scripts/qcgenes/README.md` |
 
 `<SAMPLE>.hs_metrics.txt` exists twice in a run that has the rerun:
 Tempo's under `out/*/bams/` (cap 200) and the rerun under
@@ -106,6 +109,13 @@ Shared R utilities in `scripts/rsrc/`:
 - `check_pairs.R` — the per-pair output file of each workflow and the
   check for pairs missing it, used by `checkPairOutputs.R` and by the
   `MissingPairs` sheets of the WES reports
+- `qc_metric_info.R` (flag rules), `qc_plots.R`, `qc_sex.R`,
+  `qc_glossary.R`, `qc_pair_page.R`, `qc_pair_data.R`,
+  `qc_pair_glossary.R` — the exome QC report (`qcWESReportV1.R`): the
+  WARN and FAIL rules, background box plots, sex check, glossary pages
+  and per-pair pages. Its metric lists are in `metricInfo.tsv`,
+  `keyMetrics.txt`, `fullMetrics.txt`, `scanMetrics.txt`,
+  `anomalyExclude.txt`, `redundantMetrics.txt` and `discardMetrics.txt`
 - `facets_rules.R` — the only definition of the FACETS sample rule
   (`|dipLogR| < 0.5`) and focal rule (segment <= 1 Mb); run
   `test_facets_rules.R` after changing it
@@ -218,7 +228,7 @@ Both scripts support `--workflows=W1,W2,...` to replace defaults and `--add-work
 
 ```bash
 bin/doPost.sh          # somatic reports for the ASSAY_TYPE in the run log
-bin/doGermlinePost.sh  # germline reports
+bin/doGermlinePost.sh  # germline reports (disabled for now; see its header)
 scripts/picardqc/doPicardQC.sh -w  # WES: uncapped HsMetrics and AlignmentSummaryMetrics; the WES run script runs it and waits, so only needed by hand
 ```
 
