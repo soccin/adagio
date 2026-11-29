@@ -5,9 +5,11 @@
 # metric is a panel with the background as one box per type (tumors,
 # normals, or pairs) and this project's samples as points over the box
 # of their type. Exomes only: it reads the Picard HsMetrics. Writes
-# three PDFs and an Excel file to post/reports:
+# two PDFs and an Excel file to post/qc, and the full PDF to
+# out/<ID>/post/qc:
 #
 #   Proj_<no>_qcWESRpt_v1_full.pdf
+#       internal R&D report, not delivered (bin/deliver.sh excludes it):
 #       the metrics in rsrc/fullMetrics.txt, the concordance and sex
 #       page, then any other metric with a FAIL
 #   Proj_<no>_qcWESRpt_v1_summary.pdf
@@ -88,7 +90,8 @@
 #     with lanes from more than one technology; a pair whose tumor and
 #     normal are on different technologies; samples of unknown
 #     technology in a project with known ones; or a sample without its
-#     Picard outputs in post/qc. The message lists the samples or pairs.
+#     Picard outputs in out/<ID>/post/qc (not the post/qc above, where
+#     this report goes). The message lists the samples or pairs.
 #
 # Run from the project folder (the one that holds out/) after
 # scripts/picardqc/doPicardQC.sh (uncapped HsMetrics and
@@ -169,10 +172,12 @@ if (len(outDir) != 1) stop("Cannot pick a project folder under ./out", call. = F
 projectId <- basename(outDir)
 projNo <- if (str_detect(projectId, "^Proj_")) projectId else str_c("Proj_", projectId)
 
-rDir <- "post/reports"
+rDir <- "post/qc"
 xlsxFile <- file.path(rDir, glue("{projNo}_qcWESRpt_v1_flagged.xlsx"))
 summaryFile <- file.path(rDir, glue("{projNo}_qcWESRpt_v1_summary.pdf"))
-fullPdf <- file.path(rDir, glue("{projNo}_qcWESRpt_v1_full.pdf"))
+# Internal R&D report: next to the Picard files, outside post/;
+# bin/deliver.sh leaves it out of the tempo copy of out/
+fullPdf <- file.path(outDir, "post", "qc", glue("{projNo}_qcWESRpt_v1_full.pdf"))
 samplesPdf <- file.path(rDir, glue("{projNo}_qcWESRpt_v1_samples.pdf"))
 
 # The outputs of an earlier run go first, so a report that is not made
@@ -192,6 +197,9 @@ if (!design) {
 skip_report <- function(reason) {
     message(glue("WARNING: {reason}"))
     message(glue("WARNING: no QC report written for {projectId} (qcWESReportV1.R)"))
+    # qcReport01.R makes no PDF for exomes, so this is the only QC PDF
+    message(glue("WARNING: no QC background for {projectId}: the delivery will have NO QC PDF ",
+                 "(no concordance, contamination or coverage report)"))
     quit(save = "no", status = 0)
 }
 
