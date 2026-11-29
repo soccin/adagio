@@ -5,11 +5,14 @@ fields=c("Run_Pipeline", "Pipelines", "Institution", "RunNumber", "ProjectID",
 
 fields=paste0(fields,":")
 
-readmeFile=c("README.txt", fs::path("..", "README.txt")) |>
+# The request form: README.txt (older projects) or REQUEST.txt (newer;
+# same "Key: value" lines), in the current or parent folder. First found
+# in this order. bin/deliver.sh checks the same list before delivering
+readmeFile=c("README.txt", "REQUEST.txt", fs::path("..", "README.txt"), fs::path("..", "REQUEST.txt")) |>
     keep(fs::file_exists) |>
     head(1)
 if(len(readmeFile)==0) {
-    cat("\n\nCan not find README.txt in current or parent folder\n\n")
+    cat("\n\nCan not find README.txt or REQUEST.txt in current or parent folder\n\n")
     quit(status=1)
 }
 
@@ -26,7 +29,7 @@ invest=tolower(gsub("@.*$","",readme[["Your email"]]$Val))
 projectNo=grep("^Proj",strsplit(getwd(),"/")[[1]],value=T)
 if(len(projectNo)==0) {
     cat("\n\nCan not find project number from path\n\n")
-    quit()
+    quit(status=1)
 }
 
 pipeline="UNKNOWN"

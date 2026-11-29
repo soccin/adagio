@@ -117,6 +117,23 @@ if [[ "$POST_STATE" != "OK" ]]; then
     echo -e "\nResolve the problem and rerun bin/doPost.sh. Nothing delivered.\n"
     exit 1
 fi
+# The request form, which bin/readme2yaml.R reads for project.yaml (the
+# permissions database): README.txt (older projects) or REQUEST.txt
+# (newer), here or in the parent folder; the same list and order as
+# readme2yaml.R. Checked before anything is delivered. Also with -n.
+REQUEST_FORM=""
+for f in README.txt REQUEST.txt ../README.txt ../REQUEST.txt; do
+    if [[ -e "$f" ]]; then
+        REQUEST_FORM=$f
+        break
+    fi
+done
+if [[ -z "$REQUEST_FORM" ]]; then
+    echo -e "\nERROR: no README.txt or REQUEST.txt in $(pwd) or its parent: needed for project.yaml. Nothing delivered.\n"
+    exit 1
+fi
+echo "REQUEST_FORM=$REQUEST_FORM"
+
 if [[ $(wc -l < "$STATUS") -gt 1 ]]; then
     echo "doPost.sh finished with warnings ($STATUS):"
     tail -n +2 "$STATUS" | sed 's/^/    /'
@@ -274,7 +291,16 @@ fi
 echo
 
 BIC_DELIVERY=$HOME/Code/BIC/Delivery/Version2j
-Rscript $SDIR/readme2yaml.R adagio $CURRDIR
+if ! Rscript $SDIR/readme2yaml.R adagio $CURRDIR; then
+    echo -e "\nERROR: readme2yaml.R failed, so no project.yaml: the permissions database was not updated."
+    if [[ "$DRYRUN" -eq 1 ]]; then
+        echo -e "DRY RUN: nothing was delivered. Fix the problem and rerun deliver.sh."
+    fi
+    echo -e "Without -n the files are already in $ODIR/$CURRDIR; fix the problem, then rerun from this folder:"
+    echo -e "    Rscript $SDIR/readme2yaml.R adagio $CURRDIR"
+    echo -e "    python3.8 $BIC_DELIVERY/authorization_db/init_impact_project_permissions.py -p project.yaml\n"
+    exit 1
+fi
 
 PERMS=$BIC_DELIVERY/authorization_db/init_impact_project_permissions.py
 if [[ "$DRYRUN" -eq 1 ]]; then
