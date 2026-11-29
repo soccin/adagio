@@ -138,6 +138,25 @@ echo "ODIR=$ODIR"
 echo "CURRDIR=$CURRDIR"
 echo "REDACT_FACETS=$REDACT_FACETS"
 
+eval $(cat out/*/runlog/cmd.sh.log  | fgrep PROJECT_ID | sed 's/: /=/')
+eval $(cat out/*/runlog/cmd.sh.log  | fgrep GTAG: | sed 's/: /=/')
+eval $(cat out/*/runlog/cmd.sh.log  | fgrep ASSAY_TYPE: | sed 's/: /=/')
+
+# Each assay has its own email template (assets/delivery_email_WES.txt,
+# _WGS.txt) and output doc (docs/output_WES.pdf, _WGS.pdf), so any other
+# ASSAY_TYPE stops here, before anything is delivered. Also with -n.
+case "$ASSAY_TYPE" in
+    exome)  ASSAY_TAG=WES ;;
+    genome) ASSAY_TAG=WGS ;;
+    *)
+        echo -e "\nERROR: ASSAY_TYPE='$ASSAY_TYPE' in out/*/runlog/cmd.sh.log; must be exome or genome. Nothing delivered.\n"
+        exit 1
+        ;;
+esac
+EMAIL_TEMPLATE=$RDIR/assets/delivery_email_${ASSAY_TAG}.txt
+OUTPUT_DOC=$RDIR/docs/output_${ASSAY_TAG}.pdf
+echo "ASSAY_TYPE=$ASSAY_TYPE ($ASSAY_TAG)"
+
 # -r: skip the FACETS files: the per-pair facets/ folders, Tempo's
 # cohort cna_* files (SomaticAggregateFacets), post/plots/facets and
 # the *_facets_v5 and *_facetsQCRpt_v1 reports. Files that only carry
@@ -158,10 +177,6 @@ INTERNAL_EXCLUDES=(--exclude="*_qcWESRpt_v1_full.pdf")
 asbot "${RSYNC[@]}" --exclude="*.ba[mi]" --exclude="*.snp_pileup.gz" --exclude="*germline*" "${INTERNAL_EXCLUDES[@]}" "${FACETS_EXCLUDES[@]}" out/ "$ODIR/$CURRDIR/tempo"
 asbot "${RSYNC[@]}" "${INTERNAL_EXCLUDES[@]}" "${FACETS_EXCLUDES[@]}" post "$ODIR/$CURRDIR"
 
-eval $(cat out/*/runlog/cmd.sh.log  | fgrep PROJECT_ID | sed 's/: /=/')
-eval $(cat out/*/runlog/cmd.sh.log  | fgrep GTAG: | sed 's/: /=/')
-eval $(cat out/*/runlog/cmd.sh.log  | fgrep ASSAY_TYPE: | sed 's/: /=/')
-
 # Bare project number for the email: the template adds "Proj_" itself
 PROJNO=${PROJECT_ID#Proj_}
 
@@ -173,37 +188,41 @@ else
     echo "WARNING: cannot get version from GTAG=$GTAG; fix doc link in email"
 fi
 
+# The SMap alignment output (WGS), when the reads were aligned here.
+# No alignment files: BAMs and SMap's (Sarek's) CRAMs
+MAPPING=0
 if [ -e "Map/sbam" ]; then
   asbot mkdir -p "$ODIR/$CURRDIR/mapping"
-  asbot "${RSYNC[@]}" --exclude="*.ba[mi]" Map/sbam/ "$ODIR/$CURRDIR/mapping"
+  asbot "${RSYNC[@]}" --exclude="*.ba[mi]" --exclude="*.cram" --exclude="*.crai" Map/sbam/ "$ODIR/$CURRDIR/mapping"
+  MAPPING=1
 fi
 
 if [ -e "Map/out/metrics" ]; then
   asbot mkdir -p "$ODIR/$CURRDIR/mapping"
   asbot "${RSYNC[@]}" Map/out/metrics "$ODIR/$CURRDIR/mapping"
+  MAPPING=1
 fi
 
-# Tagged email lines, so the email lists only what was delivered:
-# {FACETS} lines are dropped with -r, {WGS} lines are kept only for
-# genome runs. The tag is removed from the lines that are kept.
+# Tagged email lines, so the email lists only what was delivered. The
+# tag is removed from the lines that are kept. Both templates:
+# {FACETS} lines are dropped with -r. WGS template: the {MAPPING} line
+# is kept only when the mapping folder was delivered
 if [[ "$REDACT_FACETS" -eq 1 ]]; then
     FACETS_SED='/^{FACETS}/d'
 else
     FACETS_SED='s/^{FACETS}//'
 fi
-if [[ "$ASSAY_TYPE" == "genome" ]]; then
-    WGS_SED='s/^{WGS}//'
+if [[ "$MAPPING" -eq 1 ]]; then
+    MAPPING_SED='s/^{MAPPING}//'
 else
-    WGS_SED='/^{WGS}/d'
-    if [[ "$ASSAY_TYPE" != "exome" ]]; then
-        echo "WARNING: ASSAY_TYPE=$ASSAY_TYPE in cmd.sh.log; whole-genome reports left out of email"
-    fi
+    MAPPING_SED='/^{MAPPING}/d'
 fi
 
-# {QCWES_SUMMARY} and {QCWES_SAMPLES} lines (exome QC report,
-# scripts/qcWESReportV1.R) are kept only when that file was made: a
-# project with no QC background has neither, one with two sequencer
-# technologies has only the samples PDF. The QC reports are in post/qc
+# WES template: the {QCWES_SUMMARY} and {QCWES_SAMPLES} lines (exome QC
+# report, scripts/qcWESReportV1.R) are kept only when that file was
+# made: a project with no QC background has neither, one with two
+# sequencer technologies has only the samples PDF. The QC reports are
+# in post/qc
 QCWES_PREFIX=post/qc/Proj_${PROJNO}_qcWESRpt_v1
 if [[ -e "${QCWES_PREFIX}_summary.pdf" ]]; then
     QCWES_SUMMARY_SED='s/^{QCWES_SUMMARY}//'
@@ -216,18 +235,43 @@ else
     QCWES_SAMPLES_SED='/^{QCWES_SAMPLES}/d'
 fi
 
+# WES template: the {QCHEAD} line (the QC list header) and the blank
+# line after it are dropped when no QC line is left: no exome QC report
+# and, with -r, no FACETS QC report. cat -s then squeezes the blank
+# lines left around the empty list
+QCHEAD_SED='s/^{QCHEAD}//'
+if [[ "$ASSAY_TAG" == "WES" && ! -e "${QCWES_PREFIX}_summary.pdf" && ! -e "${QCWES_PREFIX}_samples.pdf" && "$REDACT_FACETS" -eq 1 ]]; then
+    QCHEAD_SED='/^{QCHEAD}/{N;d}'
+fi
+
+EMAIL=deliveryEmail_${PROJNO}_${CURRDIR}_$(date +%y%m%d).txt
+
 echo
 echo "========================================================================="
 echo
 sed -e "$FACETS_SED" \
-  -e "$WGS_SED" \
+  -e "$MAPPING_SED" \
   -e "$QCWES_SUMMARY_SED" \
   -e "$QCWES_SAMPLES_SED" \
+  -e "$QCHEAD_SED" \
   -e "s/{PROJNO}/$PROJNO/g" \
   -e "s/{RUNDIR}/$CURRDIR/g" \
   -e "s/{VERSION}/$VERSION/g" \
-  $RDIR/assets/delivery_email_template.txt \
-  | tee deliveryEmail_${PROJNO}_${CURRDIR}_$(date +%y%m%d).txt
+  "$EMAIL_TEMPLATE" \
+  | cat -s \
+  | tee "$EMAIL"
+echo "========================================================================="
+echo
+echo "Email: $EMAIL"
+echo "Attach: $OUTPUT_DOC"
+if [[ "$ASSAY_TAG" == "WES" && ! -e "${QCWES_PREFIX}_summary.pdf" && ! -e "${QCWES_PREFIX}_samples.pdf" ]]; then
+    echo "WARNING: no exome QC report (no QC background), so the email lists none"
+fi
+if grep -q '{[A-Z_]*}' "$EMAIL"; then
+    echo "WARNING: tags left in $EMAIL; fix them before sending:"
+    grep -n '{[A-Z_]*}' "$EMAIL" | sed 's/^/    /'
+fi
+echo
 
 BIC_DELIVERY=$HOME/Code/BIC/Delivery/Version2j
 Rscript $SDIR/readme2yaml.R adagio $CURRDIR
