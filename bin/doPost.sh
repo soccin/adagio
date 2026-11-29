@@ -58,15 +58,28 @@ cp out/*/pipeline_info/*pdf post/pipeline_info 2>/dev/null || true
 STEP="read ASSAY_TYPE from the run log"
 ASSAY=$(cat out/*/runlog/cmd.sh.log | fgrep ASSAY_TYPE | awk '{print $2}')
 
+# Each assay has its own output doc (docs/MAKE_DOCS.sh), copied to
+# post/docs at the end, and its own delivery email (bin/deliver.sh), so
+# any other ASSAY_TYPE stops here
+case "$ASSAY" in
+    exome)  DOC_TAG=WES ;;
+    genome) DOC_TAG=WGS ;;
+    *)
+        echo "ERROR: ASSAY_TYPE '$ASSAY' in out/*/runlog/cmd.sh.log: must be exome or genome" | tee "$STEP_LOG"
+        exit 1
+        ;;
+esac
+
 run_step Rscript $RDIR/scripts/report01.R $ASSAY
 
-run_step Rscript $RDIR/scripts/qcReport01.R
+# FACETS QC table; the QC PDF (qcRpt01.pdf) only for genomes
+run_step Rscript $RDIR/scripts/qcReport01.R $ASSAY
 
 # Exome QC against the QC background (scripts/qcWESReportV1.R). It reads
 # the Picard files of scripts/picardqc/doPicardQC.sh, which the WES run
 # script runs and waits for. No background (target or sequencer): a
-# WARNING and no report. An error stops this script: the project cannot
-# be delivered as it is.
+# WARNING and no report, so the delivery has no QC PDF. An error stops
+# this script: the project cannot be delivered as it is.
 if [ "$ASSAY" == "exome" ]; then
     run_step Rscript $RDIR/scripts/qcWESReportV1.R
 fi
@@ -89,6 +102,14 @@ if [ "$ASSAY" == "genome" ]; then
     cp $RDIR/docs/DESCRIPTION_ALL_REPORT.md post/reports
 fi
 
+# The output doc of the assay, PDF and HTML, in post/docs; the delivery
+# email points to it. The copy that older runs put in pipeline_info is
+# removed so only one is delivered
+STEP="copy the output doc"
+mkdir -p post/docs
+cp "$RDIR/docs/output_$DOC_TAG.pdf" "$RDIR/docs/output_$DOC_TAG.html" post/docs
+rm -f post/pipeline_info/output.html
+
 STEP="write version.txt"
 CMD_LOG=post/pipeline_info/version.txt
 
@@ -96,7 +117,6 @@ GTAG=$(git --git-dir=$RDIR/.git --work-tree=$RDIR describe --long --tags --dirty
 GURL=$(git --git-dir=$RDIR/.git --work-tree=$RDIR config --get remote.origin.url)
 
 cp out/*/runlog/cmd.sh.log post/pipeline_info
-cp $RDIR/docs/output.html post/pipeline_info
 
 cat <<-END_VERSION > $CMD_LOG
 DATE: $(date)

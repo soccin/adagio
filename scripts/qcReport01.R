@@ -3,6 +3,12 @@ suppressPackageStartupMessages({
   require(ggsci)
 })
 
+# Usage: qcReport01.R <ASSAY> (exome or genome, from doPost.sh). Exomes
+# get only the FACETS QC table, no QC PDF
+argv=commandArgs(trailingOnly=TRUE)
+ASSAY=argv[1]
+if(is.na(ASSAY)) { ASSAY="UNKNOWN" }
+
 #projectNo=basename(fs::dir_ls("out"))
 projectNo=fs::dir_ls("out") %>% grep("/metrics",.,invert=T,value=T) %>% basename
 cohortDir=file.path("out",projectNo,"cohort_level")
@@ -142,7 +148,8 @@ if(len(hsmFiles)>0) {
   phsm=NULL
 }
 
-rDir="post/reports"
+# Both QC outputs (the PDF and the FACETS QC table) go to post/qc
+rDir="post/qc"
 fs::dir_create(rDir)
 
 projNo <- fs::dir_ls("out") %>% grep("/metrics",.,invert=T,value=T) %>% basename
@@ -150,32 +157,47 @@ if(!grepl("^Proj_",projNo)) projNo=cc("Proj",projNo)
 
 rFile=cc(projNo,"qcRpt01.pdf")
 
-pdf(file=file.path(rDir,rFile),width=11,height=8.5)
-print(pg1)
-print(pg2)
-print(phsm)
+#
+# No QC PDF for exomes: qcWESReportV1.R makes the exome QC reports. A
+# PDF left by an earlier run is removed so it is not delivered
+#
+if(ASSAY=="exome") {
 
-if(nrow(missingQC)>0) {
-    maxLines=50
-    missingQCPairs=missingQC |>
-        distinct(TUMOR_ID,NORMAL_ID) |>
-        mutate(Pair=str_c(TUMOR_ID,"__",NORMAL_ID)) |>
-        pull(Pair)
-    pageLines=c(
-        str_glue("Missing pairs: {len(missingQCPairs)} pair(s) in the pairing file have no Conpair output"),
-        "",
-        head(missingQCPairs,maxLines),
-        if(len(missingQCPairs)>maxLines) str_glue("... and {len(missingQCPairs)-maxLines} more")
-    )
-    grid::grid.newpage()
-    grid::grid.text(
-        str_c(pageLines,collapse="\n"),
-        x=0.05,y=0.95,just=c("left","top"),
-        gp=grid::gpar(fontfamily="mono",fontsize=10)
-    )
+    if(fs::file_exists(file.path(rDir,rFile))) {
+        fs::file_delete(file.path(rDir,rFile))
+        message(str_glue("Removed {rFile} of an earlier run (no QC PDF for exomes)"))
+    }
+
+} else {
+
+    pdf(file=file.path(rDir,rFile),width=11,height=8.5)
+    print(pg1)
+    print(pg2)
+    print(phsm)
+
+    if(nrow(missingQC)>0) {
+        maxLines=50
+        missingQCPairs=missingQC |>
+            distinct(TUMOR_ID,NORMAL_ID) |>
+            mutate(Pair=str_c(TUMOR_ID,"__",NORMAL_ID)) |>
+            pull(Pair)
+        pageLines=c(
+            str_glue("Missing pairs: {len(missingQCPairs)} pair(s) in the pairing file have no Conpair output"),
+            "",
+            head(missingQCPairs,maxLines),
+            if(len(missingQCPairs)>maxLines) str_glue("... and {len(missingQCPairs)-maxLines} more")
+        )
+        grid::grid.newpage()
+        grid::grid.text(
+            str_c(pageLines,collapse="\n"),
+            x=0.05,y=0.95,just=c("left","top"),
+            gp=grid::gpar(fontfamily="mono",fontsize=10)
+        )
+    }
+
+    dev.off()
+
 }
-
-dev.off()
 
 quiet_type_convert<-function(x) {
   quietly(type_convert)(x) %>% pluck("result")
