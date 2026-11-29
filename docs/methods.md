@@ -57,11 +57,27 @@ SvABA and BRASS, merged, and annotated with iAnnotateSV.
 
 **QC.** Tumor/normal concordance and contamination were checked with
 Conpair 0.3.3 (Bergmann 2016). Alignment and coverage metrics came from
-Alfred, Qualimap and GATK CollectHsMetrics (exomes), and were summarized
-with MultiQC (Ewels 2016). For exomes, CollectHsMetrics (GATK 4.1.0.0)
-was also run with a coverage cap of 1000x instead of the default 200x,
-so that median target coverage and the fold-80 base penalty are correct
-for samples covered deeper than 200x.
+Alfred, Qualimap and, for exomes, GATK CollectHsMetrics, and were
+summarized with MultiQC (Ewels 2016).
+
+For exomes, CollectHsMetrics (GATK 4.1.0.0) was also run with a coverage
+cap of 1000x instead of the default 200x, so that median target coverage
+and the fold-80 base penalty are correct for samples covered deeper than
+200x, together with CollectAlignmentSummaryMetrics. Each sample's QC
+metrics were compared with a QC background: tumor and normal samples of
+earlier exome projects with the same capture target and sequencer
+technology (NovaSeq X or NovaSeq 6000), not including the project's own
+samples. A value was flagged WARN when it was more than 1.5
+interquartile ranges below the first quartile or above the third
+quartile of the background, on the bad side of the metric, and FAIL when
+it was more than 3 (Tukey 1977); quartiles of percentages were taken on
+a log-odds scale. Conpair contamination was flagged WARN from 2% and
+FAIL from 5%, and concordance FAIL below 95%.
+
+For genomes, coverage and alignment metrics came from Picard
+CollectWgsMetrics (mapping and base quality 20 or more, coverage cap
+1000x) and CollectAlignmentSummaryMetrics, run by SMap on the aligned
+reads.
 
 **Reports.** Custom R scripts in adagio build the delivered reports. The
 SNV report keeps mutations that change the protein (a non-synonymous
@@ -115,3 +131,5 @@ Acids Res 2016;44:e131. doi:10.1093/nar/gkw520
 
 Tempo. MSKCC CMO Computational Sciences.
 [https://github.com/mskcc/tempo](https://github.com/mskcc/tempo)
+
+Tukey JW. Exploratory Data Analysis. Addison-Wesley, 1977.

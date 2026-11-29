@@ -11,8 +11,9 @@
 #   - run test_facets_rules.R
 #   - bump the output versions in reportFacets01.R, reportAll.R and
 #     report01.R, and the file names quoted in docs/output.md,
-#     docs/output.html, docs/METHODS_CNV_GENES.md and
-#     docs/DESCRIPTION_FOCAL_GENES.md
+#     docs/output_WGS.md, assets/delivery_email_{WES,WGS}.txt,
+#     docs/METHODS_CNV_GENES.md and docs/DESCRIPTION_FOCAL_GENES.md;
+#     then rerun docs/MAKE_DOCS.sh
 #   - update the numbers quoted in docs/DESCRIPTION_ALL_REPORT.md,
 #     docs/DESCRIPTION_FOCAL_GENES.md and docs/METHODS_CNV_GENES.md
 #   - these outputs have no version in their names and are overwritten on
