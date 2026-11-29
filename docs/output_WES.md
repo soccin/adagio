@@ -35,10 +35,12 @@ pair.
 │   │       ├── <sample>__<normal>_purity.CNCF.png
 │   │       ├── Proj_<no>_Filtered_facets_hisens.seg
 │   │       └── Proj_<no>_Filtered_facets_purity.seg
+│   ├── docs
+│   │   ├── output_WES.pdf
+│   │   └── output_WES.html
 │   └── pipeline_info
 │       ├── version.txt
 │       ├── cmd.sh.log
-│       ├── output.html
 │       ├── execution_report_<date>.html
 │       ├── execution_timeline_<date>.html
 │       └── execution_trace_<date>.txt

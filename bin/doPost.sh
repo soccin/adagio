@@ -59,11 +59,11 @@ STEP="read ASSAY_TYPE from the run log"
 ASSAY=$(cat out/*/runlog/cmd.sh.log | fgrep ASSAY_TYPE | awk '{print $2}')
 
 # Each assay has its own output doc (docs/MAKE_DOCS.sh), copied to
-# post/pipeline_info at the end, and its own delivery email
-# (bin/deliver.sh), so any other ASSAY_TYPE stops here
+# post/docs at the end, and its own delivery email (bin/deliver.sh), so
+# any other ASSAY_TYPE stops here
 case "$ASSAY" in
-    exome)  OUTPUT_DOC=$RDIR/docs/output_WES.html ;;
-    genome) OUTPUT_DOC=$RDIR/docs/output_WGS.html ;;
+    exome)  DOC_TAG=WES ;;
+    genome) DOC_TAG=WGS ;;
     *)
         echo "ERROR: ASSAY_TYPE '$ASSAY' in out/*/runlog/cmd.sh.log: must be exome or genome" | tee "$STEP_LOG"
         exit 1
@@ -102,6 +102,14 @@ if [ "$ASSAY" == "genome" ]; then
     cp $RDIR/docs/DESCRIPTION_ALL_REPORT.md post/reports
 fi
 
+# The output doc of the assay, PDF and HTML, in post/docs; the delivery
+# email points to it. The copy that older runs put in pipeline_info is
+# removed so only one is delivered
+STEP="copy the output doc"
+mkdir -p post/docs
+cp "$RDIR/docs/output_$DOC_TAG.pdf" "$RDIR/docs/output_$DOC_TAG.html" post/docs
+rm -f post/pipeline_info/output.html
+
 STEP="write version.txt"
 CMD_LOG=post/pipeline_info/version.txt
 
@@ -109,7 +117,6 @@ GTAG=$(git --git-dir=$RDIR/.git --work-tree=$RDIR describe --long --tags --dirty
 GURL=$(git --git-dir=$RDIR/.git --work-tree=$RDIR config --get remote.origin.url)
 
 cp out/*/runlog/cmd.sh.log post/pipeline_info
-cp "$OUTPUT_DOC" post/pipeline_info/output.html
 
 cat <<-END_VERSION > $CMD_LOG
 DATE: $(date)
