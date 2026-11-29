@@ -4,12 +4,12 @@ The exome variant calling results for Project {PROJNO} are ready:
 
     https://bicdelivery.mskcc.org/project/{PROJNO}/adagio/{RUNDIR}
 
-- post/docs/output_WES.html: a guide to every file and column; start here
-- post/reports: the variant reports
-{QCHEAD}- post/qc: the QC reports
-- tempo: the full pipeline output
+- post/reports: variant reports
+{QCHEAD}- post/qc: QC reports
+- post/docs/output_WES.html: description of the output files
+- tempo: full pipeline output
 
-A description of the outputs and the methods are also online here:
+Descriptions of the outputs and the methods are also online here:
 
     https://github.com/soccin/adagio/blob/{VERSION}/docs/output_WES.pdf
     https://github.com/soccin/adagio/blob/{VERSION}/docs/methods.md
