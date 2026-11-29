@@ -1,33 +1,20 @@
 Subject: Project {PROJNO}: exome variant calling results ready
 
-The exome variant calling results for Project {PROJNO} are ready on the BIC delivery server:
+The exome variant calling results for Project {PROJNO} are ready:
 
     https://bicdelivery.mskcc.org/project/{PROJNO}/adagio/{RUNDIR}
 
-Start with the reports in post/reports:
+- post/docs/output_WES.html: a guide to every file and column; start here
+- post/reports: the variant reports
+{QCHEAD}- post/qc: the QC reports
+- tempo: the full pipeline output
 
-- Proj_{PROJNO}_SNV_Report01_v4.xlsx: somatic mutations that change the protein, with OncoKB annotation, mutation counts and tumor mutational burden (TMB) per sample, and genes mutated in more than one sample.
-{FACETS}- Proj_{PROJNO}_facets_v5.xlsx: copy number from FACETS: purity, ploidy, arm-level changes, and genes in focal gains and losses.
-
-{QCHEAD}The QC reports are in post/qc:
-
-{QCWES_SUMMARY}- Proj_{PROJNO}_qcWESRpt_v1_summary.pdf: QC of every sample compared with samples of earlier exome projects: key metrics, concordance and sex, every flagged metric, and a glossary. Proj_{PROJNO}_qcWESRpt_v1_flagged.xlsx lists the flagged values.
-{QCWES_SAMPLES}- Proj_{PROJNO}_qcWESRpt_v1_samples.pdf: one QC page per tumor/normal pair: coverage, insert size, GC bias, duplicates, copy number, contamination and concordance, and the genes where a variant is most likely to be missed.
-{FACETS}- Proj_{PROJNO}_facetsQCRpt_v1.xlsx: FACETS QC metrics and flags for each tumor.
-
-Also in the delivery:
-
-{FACETS}- post/plots/facets: FACETS copy number plots for each tumor, and segment files that can be loaded into IGV.
-- tempo: the full pipeline output, including the VCF and MAF files and per-sample QC.
-
-BAM files are not included to save space; let us know if you need them.
-
-post/docs/output_WES.pdf (also as output_WES.html) describes every file and column. It and the methods are also online:
+A description of the outputs and the methods are also online here:
 
     https://github.com/soccin/adagio/blob/{VERSION}/docs/output_WES.pdf
     https://github.com/soccin/adagio/blob/{VERSION}/docs/methods.md
 
-If you have questions, or would like other tables or plots, please let us know.
+BAM files are not included to save space. Let us know if you need them or have any questions.
 
 Nicholas Socci
 Bioinformatics Core

@@ -1,36 +1,21 @@
 Subject: Project {PROJNO}: whole-genome variant calling results ready
 
-The whole-genome variant calling results for Project {PROJNO} are ready on the BIC delivery server:
+The whole-genome variant calling results for Project {PROJNO} are ready:
 
     https://bicdelivery.mskcc.org/project/{PROJNO}/adagio/{RUNDIR}
 
-Start with the reports in post/reports:
+- post/docs/output_WGS.html: a guide to every file and column; start here
+- post/reports: the variant reports
+- post/qc: the QC reports
+- tempo: the full pipeline output
+{MAPPING}- mapping: the QC of the read alignment
 
-- Proj_{PROJNO}_SNV_Report01_v4.xlsx: somatic mutations that change the protein, with OncoKB annotation, mutation counts per sample, and genes mutated in more than one sample.
-{FACETS}- Proj_{PROJNO}_facets_v5.xlsx: copy number from FACETS: purity, ploidy, arm-level changes, and genes in focal gains and losses.
-- Proj_{PROJNO}_SV_Report01_v8.xlsx: somatic structural variants, with counts per sample and the gene pairs joined in more than one sample.
-- Proj_{PROJNO}_All_Report01_v2.xlsx: structural variants, mutations and focal copy number changes combined by sample and by gene; DESCRIPTION_ALL_REPORT.md explains it.
-
-The QC reports are in post/qc:
-
-- Proj_{PROJNO}_qcRpt01.pdf: tumor/normal concordance and contamination.
-- Proj_{PROJNO}_WGSStats_v1.pdf and .xlsx: coverage and alignment statistics for each sample.
-{FACETS}- Proj_{PROJNO}_facetsQCRpt_v1.xlsx: FACETS QC metrics and flags for each tumor.
-
-Also in the delivery:
-
-{FACETS}- post/plots/facets: FACETS copy number plots for each tumor, and segment files that can be loaded into IGV.
-- tempo: the full pipeline output, including the VCF, MAF and structural variant files and per-sample QC.
-{MAPPING}- mapping: the QC of the read alignment.
-
-BAM and CRAM files are not included to save space; let us know if you need them.
-
-post/docs/output_WGS.pdf (also as output_WGS.html) describes every file and column. It and the methods are also online:
+A description of the outputs and the methods are also online here:
 
     https://github.com/soccin/adagio/blob/{VERSION}/docs/output_WGS.pdf
     https://github.com/soccin/adagio/blob/{VERSION}/docs/methods.md
 
-If you have questions, or would like other tables or plots, please let us know.
+BAM and CRAM files are not included to save space. Let us know if you need them or have any questions.
 
 Nicholas Socci
 Bioinformatics Core
