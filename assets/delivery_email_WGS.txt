@@ -25,10 +25,9 @@ Also in the delivery:
 
 BAM and CRAM files are not included to save space; let us know if you need them.
 
-The attached output_WGS.pdf describes every file and column. It and the methods are also online:
+post/docs/output_WGS.pdf (also as output_WGS.html) describes every file and column. It and the methods are also online:
 
-    https://github.com/soccin/adagio/blob/{VERSION}/docs/output_WGS.md
-    https://github.com/soccin/adagio/blob/{VERSION}/docs/output.md
+    https://github.com/soccin/adagio/blob/{VERSION}/docs/output_WGS.pdf
     https://github.com/soccin/adagio/blob/{VERSION}/docs/methods.md
 
 If you have questions, or would like other tables or plots, please let us know.

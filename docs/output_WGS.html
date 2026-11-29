@@ -65,10 +65,12 @@ tumor/normal pair.</p>
 │   │       ├── &lt;sample&gt;__&lt;normal&gt;_purity.CNCF.png
 │   │       ├── Proj_&lt;no&gt;_Filtered_facets_hisens.seg
 │   │       └── Proj_&lt;no&gt;_Filtered_facets_purity.seg
+│   ├── docs
+│   │   ├── output_WGS.pdf
+│   │   └── output_WGS.html
 │   └── pipeline_info
 │       ├── version.txt
 │       ├── cmd.sh.log
-│       ├── output.html
 │       ├── execution_report_&lt;date&gt;.html
 │       ├── execution_timeline_&lt;date&gt;.html
 │       └── execution_trace_&lt;date&gt;.txt
@@ -175,11 +177,12 @@ the second part.</p>
 projects alike. The layout of the delivery, the Tempo output and the
 reports made for only one assay are in the assay part of this document
 (<code>output_WES.md</code> or <code>output_WGS.md</code>, which comes
-first in the PDF).</p>
+first in the PDF and HTML).</p>
 <p>In the names below, <code>&lt;no&gt;</code> is the project number.
 The mutation and copy number reports are in <code>post/reports</code>,
-the QC reports in <code>post/qc</code>, and the FACETS plots and segment
-files in <code>post/plots/facets</code>.</p>
+the QC reports in <code>post/qc</code>, the FACETS plots and segment
+files in <code>post/plots/facets</code>, and this document in
+<code>post/docs</code>.</p>
 <h2 id="snv-report-postreportsproj_no_snv_report01_v4.xlsx">SNV Report
 (<code>post/reports/Proj_&lt;no&gt;_SNV_Report01_v4.xlsx</code>)</h2>
 <p>Somatic mutations from Tempo’s filtered cohort MAF
@@ -279,6 +282,11 @@ copy number profile for each tumor and its matched normal.</li>
 from the high-sensitivity and purity fits, for samples that pass the
 FACETS check. These are tab-delimited and can be loaded into IGV.</li>
 </ul>
+<h2 id="docs-postdocs">Docs (<code>post/docs</code>)</h2>
+<p>This document, as <code>output_WES.pdf</code> and
+<code>output_WES.html</code> for exome projects or
+<code>output_WGS.pdf</code> and <code>output_WGS.html</code> for
+whole-genome projects.</p>
 <h2 id="pipeline-info-postpipeline_info">Pipeline Info
 (<code>post/pipeline_info</code>)</h2>
 <ul>
@@ -286,7 +294,6 @@ FACETS check. These are tab-delimited and can be loaded into IGV.</li>
 and assay type.</li>
 <li><code>cmd.sh.log</code>: the command and settings used to run
 Tempo.</li>
-<li><code>output.html</code>: this document.</li>
 <li><code>execution_report</code>, <code>execution_timeline</code>,
 <code>execution_trace</code>: Nextflow reports on the run’s jobs.</li>
 </ul>

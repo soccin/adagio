@@ -3,11 +3,13 @@
 The reports below are made for exome (WES) and whole-genome (WGS)
 projects alike. The layout of the delivery, the Tempo output and the
 reports made for only one assay are in the assay part of this document
-(`output_WES.md` or `output_WGS.md`, which comes first in the PDF).
+(`output_WES.md` or `output_WGS.md`, which comes first in the PDF and
+HTML).
 
 In the names below, `<no>` is the project number. The mutation and copy
-number reports are in `post/reports`, the QC reports in `post/qc`, and
-the FACETS plots and segment files in `post/plots/facets`.
+number reports are in `post/reports`, the QC reports in `post/qc`, the
+FACETS plots and segment files in `post/plots/facets`, and this document
+in `post/docs`.
 
 ## SNV Report (`post/reports/Proj_<no>_SNV_Report01_v4.xlsx`)
 
@@ -99,10 +101,15 @@ a pair in the pairing file has no FACETS output.
   high-sensitivity and purity fits, for samples that pass the FACETS
   check. These are tab-delimited and can be loaded into IGV.
 
+## Docs (`post/docs`)
+
+This document, as `output_WES.pdf` and `output_WES.html` for exome
+projects or `output_WGS.pdf` and `output_WGS.html` for whole-genome
+projects.
+
 ## Pipeline Info (`post/pipeline_info`)
 
 - `version.txt`: date, pipeline code location and version, and assay type.
 - `cmd.sh.log`: the command and settings used to run Tempo.
-- `output.html`: this document.
 - `execution_report`, `execution_timeline`, `execution_trace`: Nextflow
   reports on the run's jobs.
