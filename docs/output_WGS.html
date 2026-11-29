@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="" xml:lang="">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Whole-Genome Variant Output</title>
+  <style>
+    code{white-space: pre-wrap;}
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: min(4vw, 1.5em);}
+    div.column{flex: auto; overflow-x: auto;}
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    .display.math{display: block; text-align: center; margin: 0.5rem auto;}
+  </style>
+  <link rel="stylesheet" href="https://sindresorhus.com/github-markdown-css/github-markdown.css" />
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Whole-Genome Variant Output</h1>
+</header>
+<h1 id="bic-variant-pipeline-v3.2.3-whole-genome-results">BIC Variant
+Pipeline (v3.2.3): Whole-Genome Results</h1>
+<h2 id="introduction">Introduction</h2>
+<p>The <code>tempo</code> folder holds the output of the Tempo pipeline
+as it was produced. The <code>post</code> folder holds reports we build
+from the Tempo output: a mutation table filtered to protein-changing
+mutations, copy number and structural variant summaries, a report that
+combines the three, and QC reports. When we also aligned the reads, the
+<code>mapping</code> folder holds the QC of the alignment.</p>
+<p>This part describes the layout of a whole-genome delivery, the Tempo
+and alignment output, and the reports made only for whole-genome
+projects. The second part, Reports in Every Project
+(<code>output.md</code>), describes the reports made for exome and
+whole-genome projects alike.</p>
+<p>In the names below, <code>&lt;no&gt;</code> is the project number
+(for example <code>16083_I</code>), <code>&lt;sample&gt;</code> is a
+sample ID, and <code>&lt;tumor&gt;__&lt;normal&gt;</code> is a
+tumor/normal pair.</p>
+<h2 id="directory-structure">Directory Structure</h2>
+<pre><code>&lt;delivery folder&gt;
+├── post
+│   ├── reports
+│   │   ├── Proj_&lt;no&gt;_SNV_Report01_v4.xlsx
+│   │   ├── Proj_&lt;no&gt;_facets_v5.xlsx
+│   │   ├── Proj_&lt;no&gt;_SV_Report01_v8.xlsx
+│   │   ├── Proj_&lt;no&gt;_All_Report01_v2.xlsx
+│   │   └── DESCRIPTION_ALL_REPORT.md
+│   ├── qc
+│   │   ├── Proj_&lt;no&gt;_qcRpt01.pdf
+│   │   ├── Proj_&lt;no&gt;_WGSStats_v1.xlsx
+│   │   ├── Proj_&lt;no&gt;_WGSStats_v1.pdf
+│   │   └── Proj_&lt;no&gt;_facetsQCRpt_v1.xlsx
+│   ├── plots
+│   │   └── facets
+│   │       ├── &lt;sample&gt;__&lt;normal&gt;_purity.CNCF.png
+│   │       ├── Proj_&lt;no&gt;_Filtered_facets_hisens.seg
+│   │       └── Proj_&lt;no&gt;_Filtered_facets_purity.seg
+│   └── pipeline_info
+│       ├── version.txt
+│       ├── cmd.sh.log
+│       ├── output.html
+│       ├── execution_report_&lt;date&gt;.html
+│       ├── execution_timeline_&lt;date&gt;.html
+│       └── execution_trace_&lt;date&gt;.txt
+├── tempo
+│   └── &lt;no&gt;
+│       ├── bams
+│       ├── cohort_level
+│       ├── pipeline_info
+│       ├── runlog
+│       └── somatic
+└── mapping                (when we aligned the reads)
+    ├── metrics
+    ├── reports
+    ├── multiqc
+    ├── pipeline_info
+    └── runlog</code></pre>
+<h2 id="tempo-output">Tempo Output</h2>
+<p>The variants are called by <a
+href="https://github.com/mskcc/tempo">Tempo</a>, a pipeline from the
+MSKCC CMO Computational Sciences group, which started from the aligned
+reads. The <code>tempo</code> folder holds its output as it was
+produced. The Tempo documentation describes these files: <a
+href="https://github.com/mskcc/tempo/blob/develop/README.md">Tempo
+README</a>.</p>
+<ul>
+<li><code>bams/&lt;sample&gt;</code>: per-sample QC: Alfred and Qualimap
+(alignment), Conpair pileups, and MultiQC.</li>
+<li><code>somatic/&lt;tumor&gt;__&lt;normal&gt;</code>: per-pair
+results:
+<ul>
+<li>mutation calls from Mutect2 and Strelka2 (VCF) and the combined MAF
+(<code>combined_mutations</code>);</li>
+<li>structural variant (SV) calls from Delly, Manta, SvABA and BRASS
+(VCF), and the merged calls (<code>combined_svs</code>, BEDPE) with the
+SV signature catalogs and exposures;</li>
+<li>FACETS copy number, and Conpair concordance and contamination;</li>
+<li><code>hrdetect</code>: HRDetect probability of homologous
+recombination deficiency;</li>
+<li><code>svclone</code>: SVclone estimates of the clonality of the SVs
+and mutations.</li>
+</ul></li>
+<li><code>cohort_level/default_cohort</code>: the same results merged
+across all pairs, for example <code>mut_somatic.maf</code>,
+<code>sv_somatic.bedpe</code>, <code>hrdetect.tsv</code> and
+<code>sample_data.txt</code>, which also holds the mutational signature
+results.</li>
+<li><code>pipeline_info</code>: Nextflow run reports.</li>
+<li><code>runlog</code>: the run command, copies of the input mapping
+and pairing files, and <code>pair_check.txt</code>, which lists any
+tumor/normal pair in the pairing file that is missing the output of a
+workflow.</li>
+</ul>
+<p>To save space, the snp-pileup files are not delivered.</p>
+<h2 id="mapping">Mapping</h2>
+<p>Present when we aligned the reads. The reads were aligned with <a
+href="https://github.com/soccin/SMap">SMap</a>, which runs the
+nf-core/sarek pipeline. The <code>mapping</code> folder holds its
+QC:</p>
+<ul>
+<li><code>metrics/&lt;sample&gt;</code>: Picard CollectWgsMetrics
+(<code>&lt;sample&gt;.wgs.txt</code>: coverage),
+CollectAlignmentSummaryMetrics (<code>&lt;sample&gt;.asm.txt</code>) and
+CollectInsertSizeMetrics (<code>&lt;sample&gt;.ism.txt</code>, with a
+histogram in <code>&lt;sample&gt;.ism.pdf</code>). The WGSStats report
+(below) summarizes the first two.</li>
+<li><code>reports</code>: per-sample QC from fastp, FastQC,
+MarkDuplicates, mosdepth and samtools.</li>
+<li><code>multiqc</code>: the MultiQC report of the alignment QC.</li>
+<li><code>pipeline_info</code>, <code>runlog</code>, <code>csv</code>:
+the run reports, the run command and sample sheets.</li>
+</ul>
+<p>To save space, the BAM and CRAM files are not delivered. If you need
+them, please contact us.</p>
+<h2 id="sv-and-combined-reports-postreports">SV and Combined Reports
+(<code>post/reports</code>)</h2>
+<ul>
+<li><code>Proj_&lt;no&gt;_SV_Report01_v8.xlsx</code>: somatic SVs, with
+per-sample counts (<code>SampleData</code>), gene pairs joined by an SV
+in more than one tumor (<code>SVFreq</code>), every call ranked by an
+evidence score (<code>SVEvents</code>), and a description of every
+column (<code>ColDescriptions</code>). If no SVs were called,
+<code>README_NoSVs.txt</code> is written instead.</li>
+<li><code>Proj_&lt;no&gt;_All_Report01_v2.xlsx</code>: SVs, mutations
+and focal copy number changes combined by sample and by gene.
+<code>DESCRIPTION_ALL_REPORT.md</code> explains it.</li>
+</ul>
+<h2 id="qc-reports-postqc">QC Reports (<code>post/qc</code>)</h2>
+<ul>
+<li><code>Proj_&lt;no&gt;_qcRpt01.pdf</code>: Conpair tumor/normal
+concordance and contamination for each pair. When a pair in the pairing
+file has no Conpair output, a last page lists it.</li>
+<li><code>Proj_&lt;no&gt;_WGSStats_v1.xlsx</code> and <code>.pdf</code>:
+coverage and alignment statistics for each sample, from Picard
+CollectWgsMetrics and CollectAlignmentSummaryMetrics (see Mapping): mean
+coverage, percent of the genome covered at 20x and 60x, total reads,
+percent aligned, percent aligned in pairs, mean read length, strand
+balance, percent chimeras and percent soft-clipped. The PDF plots each
+statistic by sample, tumors and normals in different colors.</li>
+</ul>
+<p>The FACETS QC report, also in <code>post/qc</code>, is described in
+the second part.</p>
+<h1 id="reports-in-every-project">Reports in Every Project</h1>
+<p>The reports below are made for exome (WES) and whole-genome (WGS)
+projects alike. The layout of the delivery, the Tempo output and the
+reports made for only one assay are in the assay part of this document
+(<code>output_WES.md</code> or <code>output_WGS.md</code>, which comes
+first in the PDF).</p>
+<p>In the names below, <code>&lt;no&gt;</code> is the project number.
+The mutation and copy number reports are in <code>post/reports</code>,
+the QC reports in <code>post/qc</code>, and the FACETS plots and segment
+files in <code>post/plots/facets</code>.</p>
+<h2 id="snv-report-postreportsproj_no_snv_report01_v4.xlsx">SNV Report
+(<code>post/reports/Proj_&lt;no&gt;_SNV_Report01_v4.xlsx</code>)</h2>
+<p>Somatic mutations from Tempo’s filtered cohort MAF
+(<code>mut_somatic.maf</code>).</p>
+<p><strong>Sample Data.</strong> One row per tumor:</p>
+<ul>
+<li><code>SampleID</code>, <code>NormalID</code>: tumor and matched
+normal.</li>
+<li><code>Mutation Count</code>: all somatic mutations that passed
+Tempo’s filters, silent and non-coding included.</li>
+<li><code>TMB</code>: tumor mutational burden from Tempo (mutations per
+Mb). Exome projects only.</li>
+<li><code>Facets Purity</code>, <code>Facets Ploidy</code>,
+<code>Fraction Genome Altered</code>: FACETS estimates.</li>
+<li><code>facets_qc</code>, <code>dipLogR</code>: FACETS QC flag and
+baseline log ratio.</li>
+<li><code>NonSyn Mutation Count</code>: mutations in the Mutations
+sheet, not counting the TERT promoter mutations added back (see below).
+Blank for a tumor with none.</li>
+</ul>
+<p>A sample passes the FACETS check if <code>facets_qc</code> is TRUE or
+<code>|dipLogR| &lt; 0.5</code>. For samples that do not pass,
+<code>Facets Ploidy</code> and <code>Fraction Genome Altered</code> are
+left blank because the fit is not reliable. Purity is always shown.</p>
+<p><strong>Gene Stats.</strong> Genes mutated in 2 or more samples.
+<code>Count</code> is the number of samples with a mutation in the gene,
+<code>Freq</code> is <code>Count</code> divided by the number of samples
+with at least one mutation in the Mutations sheet, and
+<code>Samples</code> lists them. This sheet is present only when more
+than one sample has mutations.</p>
+<p><strong>Mutations.</strong> One row per mutation that changes the
+protein: those with a protein change (<code>HGVSp_Short</code>) that is
+not synonymous. This keeps missense, nonsense, frameshift, in-frame
+indel and splice site mutations and drops silent, intronic, UTR and
+intergenic ones. TERT promoter mutations are the exception: they are
+always kept. Tempo’s filters (for example the repeat filter) often
+remove them, so the report adds back TERT promoter calls that Tempo
+filtered out. Columns:</p>
+<ul>
+<li><code>Sample</code>, <code>Gene</code>, <code>Type</code> (variant
+class), <code>dbSNP_RS</code>, <code>Alteration</code> (protein
+change).</li>
+<li><code>oncogenic</code>: OncoKB annotation.</li>
+<li><code>VAF</code>, <code>t_depth</code>, <code>t_alt_count</code>:
+tumor allele frequency, depth and alt read count.</li>
+<li><code>n_depth</code>, <code>n_alt_count</code>,
+<code>Normal_Sample</code>: the same for the normal.</li>
+<li><code>GPos</code>, <code>REF</code>, <code>ALT</code>: genomic
+position (GRCh37) and alleles.</li>
+<li><code>non_cancer_AF_popmax</code>: gnomAD non-cancer population
+maximum allele frequency.</li>
+<li><code>SIFT</code>, <code>PolyPhen</code>, <code>VEP_IMPACT</code>:
+VEP predictions.</li>
+<li><code>MSKWES_GENE_Frac</code>: fraction of samples in the MSK WES
+cohort on cBioPortal (2024-08-09) with a mutation in the gene.</li>
+</ul>
+<p><strong>MissingPairs.</strong> Present only when a pair in the
+pairing file has no mutation calls. Lists the tumor, the normal, the
+workflow and the missing file. Do not use the Sample Data values of a
+pair listed here.</p>
+<h2 id="facets-report-postreportsproj_no_facets_v5.xlsx">FACETS Report
+(<code>post/reports/Proj_&lt;no&gt;_facets_v5.xlsx</code>)</h2>
+<p>Copy number results from FACETS. Samples that do not pass the FACETS
+check (above) are left out of the <code>armLevel</code> and
+<code>geneLevelFocal</code> sheets and the <code>.seg</code> files.</p>
+<ul>
+<li><code>runInfo</code>: purity, ploidy, dipLogR and other fit results
+for every tumor.</li>
+<li><code>armLevel</code>: copy number state of each autosomal
+chromosome arm.</li>
+<li><code>geneLevelFocal</code>: autosomal genes on a focal gain or loss
+(segment 1 Mb or shorter) in at least one tumor, where all focal gains
+and losses at the gene go the same direction, with the percentage of
+tumors with a loss, gain or copy-neutral LOH at the gene.</li>
+<li><code>facetsQC</code>: the FACETS QC metrics and flags for every
+tumor.</li>
+<li><code>facetsParams</code>: the FACETS version and parameters.</li>
+<li><code>MissingPairs</code>: present only when a pair in the pairing
+file has no FACETS output; lists the pair and the missing file.</li>
+</ul>
+<h2 id="facets-qc-report-postqcproj_no_facetsqcrpt_v1.xlsx">FACETS QC
+Report (<code>post/qc/Proj_&lt;no&gt;_facetsQCRpt_v1.xlsx</code>)</h2>
+<p>One row per tumor: purity, ploidy, dipLogR, whole genome doubling,
+fraction of the genome altered, counts of amplifications and homozygous
+deletions, fraction of the genome homozygously deleted, number of
+segments, the overall <code>facets_qc</code> flag, and
+<code>FailedFilters</code>, the names of the QC checks the sample
+failed. A <code>MissingPairs</code> sheet is added when a pair in the
+pairing file has no FACETS output.</p>
+<h2 id="plots-and-segmentation-files-postplotsfacets">Plots and
+Segmentation Files (<code>post/plots/facets</code>)</h2>
+<ul>
+<li><code>&lt;sample&gt;__&lt;normal&gt;_purity.CNCF.png</code>: FACETS
+copy number profile for each tumor and its matched normal.</li>
+<li><code>Proj_&lt;no&gt;_Filtered_facets_hisens.seg</code>,
+<code>Proj_&lt;no&gt;_Filtered_facets_purity.seg</code>: FACETS segments
+from the high-sensitivity and purity fits, for samples that pass the
+FACETS check. These are tab-delimited and can be loaded into IGV.</li>
+</ul>
+<h2 id="pipeline-info-postpipeline_info">Pipeline Info
+(<code>post/pipeline_info</code>)</h2>
+<ul>
+<li><code>version.txt</code>: date, pipeline code location and version,
+and assay type.</li>
+<li><code>cmd.sh.log</code>: the command and settings used to run
+Tempo.</li>
+<li><code>output.html</code>: this document.</li>
+<li><code>execution_report</code>, <code>execution_timeline</code>,
+<code>execution_trace</code>: Nextflow reports on the run’s jobs.</li>
+</ul>
+</body>
+</html>

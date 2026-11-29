@@ -26,7 +26,13 @@ GTAG=$(git --git-dir=$RDIR/.git --work-tree=$RDIR describe --long --tags --dirty
 GURL=$(git --git-dir=$RDIR/.git --work-tree=$RDIR config --get remote.origin.url)
 
 cp out/*/runlog/cmd.sh.log germline/pipeline_info
-cp $RDIR/docs/output.html germline/pipeline_info
+
+# The output doc of the assay (docs/MAKE_DOCS.sh), as output.html
+case "$ASSAY" in
+  exome)  cp $RDIR/docs/output_WES.html germline/pipeline_info/output.html ;;
+  genome) cp $RDIR/docs/output_WGS.html germline/pipeline_info/output.html ;;
+  *)      echo "WARNING: ASSAY_TYPE '$ASSAY': no output doc copied to germline/pipeline_info" ;;
+esac
 
 cat <<-END_VERSION > $CMD_LOG
 DATE: $(date)

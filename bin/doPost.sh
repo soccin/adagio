@@ -58,6 +58,18 @@ cp out/*/pipeline_info/*pdf post/pipeline_info 2>/dev/null || true
 STEP="read ASSAY_TYPE from the run log"
 ASSAY=$(cat out/*/runlog/cmd.sh.log | fgrep ASSAY_TYPE | awk '{print $2}')
 
+# Each assay has its own output doc (docs/MAKE_DOCS.sh), copied to
+# post/pipeline_info at the end, and its own delivery email
+# (bin/deliver.sh), so any other ASSAY_TYPE stops here
+case "$ASSAY" in
+    exome)  OUTPUT_DOC=$RDIR/docs/output_WES.html ;;
+    genome) OUTPUT_DOC=$RDIR/docs/output_WGS.html ;;
+    *)
+        echo "ERROR: ASSAY_TYPE '$ASSAY' in out/*/runlog/cmd.sh.log: must be exome or genome" | tee "$STEP_LOG"
+        exit 1
+        ;;
+esac
+
 run_step Rscript $RDIR/scripts/report01.R $ASSAY
 
 # FACETS QC table; the QC PDF (qcRpt01.pdf) only for genomes
@@ -97,7 +109,7 @@ GTAG=$(git --git-dir=$RDIR/.git --work-tree=$RDIR describe --long --tags --dirty
 GURL=$(git --git-dir=$RDIR/.git --work-tree=$RDIR config --get remote.origin.url)
 
 cp out/*/runlog/cmd.sh.log post/pipeline_info
-cp $RDIR/docs/output.html post/pipeline_info
+cp "$OUTPUT_DOC" post/pipeline_info/output.html
 
 cat <<-END_VERSION > $CMD_LOG
 DATE: $(date)

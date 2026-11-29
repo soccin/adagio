@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>Variant Output</title>
+  <title>Exome Variant Output</title>
   <style>
     code{white-space: pre-wrap;}
     span.smallcaps{font-variant: small-caps;}
@@ -26,36 +26,36 @@
 </head>
 <body>
 <header id="title-block-header">
-<h1 class="title">Variant Output</h1>
+<h1 class="title">Exome Variant Output</h1>
 </header>
-<h1 id="bic-variant-pipeline-v3.2.3">BIC Variant Pipeline (v3.2.3)</h1>
+<h1 id="bic-variant-pipeline-v3.2.3-exome-results">BIC Variant Pipeline
+(v3.2.3): Exome Results</h1>
 <h2 id="introduction">Introduction</h2>
 <p>The results have two parts. The <code>tempo</code> folder holds the
 output of the Tempo pipeline as it was produced. The <code>post</code>
 folder holds reports we build from the Tempo output: a mutation table
 filtered to protein-changing mutations, copy number summaries, and QC
-reports.</p>
+reports, including a comparison of each sample’s QC metrics with samples
+of earlier exome projects.</p>
+<p>This part describes the layout of an exome delivery, the Tempo output
+and the exome QC reports. The second part, Reports in Every Project
+(<code>output.md</code>), describes the reports made for exome and
+whole-genome projects alike.</p>
 <p>In the names below, <code>&lt;no&gt;</code> is the project number
-(for example <code>16083_I</code>) and <code>&lt;sample&gt;</code> is a
-sample ID. Reports marked WGS are made only for whole-genome projects;
-the others are made for exome and genome projects.</p>
+(for example <code>16083_I</code>), <code>&lt;sample&gt;</code> is a
+sample ID, and <code>&lt;tumor&gt;__&lt;normal&gt;</code> is a
+tumor/normal pair.</p>
 <h2 id="directory-structure">Directory Structure</h2>
 <pre><code>&lt;delivery folder&gt;
 ├── post
 │   ├── reports
 │   │   ├── Proj_&lt;no&gt;_SNV_Report01_v4.xlsx
-│   │   ├── Proj_&lt;no&gt;_facets_v5.xlsx
-│   │   ├── Proj_&lt;no&gt;_SV_Report01_v8.xlsx         (WGS)
-│   │   ├── Proj_&lt;no&gt;_All_Report01_v2.xlsx        (WGS)
-│   │   └── DESCRIPTION_ALL_REPORT.md             (WGS)
+│   │   └── Proj_&lt;no&gt;_facets_v5.xlsx
 │   ├── qc
-│   │   ├── Proj_&lt;no&gt;_qcRpt01.pdf                 (WGS)
-│   │   ├── Proj_&lt;no&gt;_facetsQCRpt_v1.xlsx
-│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_summary.pdf     (exomes)
-│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_flagged.xlsx    (exomes)
-│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_samples.pdf     (exomes)
-│   │   ├── Proj_&lt;no&gt;_WGSStats_v1.xlsx            (WGS)
-│   │   └── Proj_&lt;no&gt;_WGSStats_v1.pdf             (WGS)
+│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_summary.pdf
+│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_flagged.xlsx
+│   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_samples.pdf
+│   │   └── Proj_&lt;no&gt;_facetsQCRpt_v1.xlsx
 │   ├── plots
 │   │   └── facets
 │   │       ├── &lt;sample&gt;__&lt;normal&gt;_purity.CNCF.png
@@ -74,36 +74,40 @@ the others are made for exome and genome projects.</p>
         ├── cohort_level
         ├── pipeline_info
         ├── post
-        │   └── qc        (exomes)
+        │   └── qc
         ├── runlog
         └── somatic</code></pre>
 <h2 id="tempo-output">Tempo Output</h2>
 <p>The core analysis is done by <a
 href="https://github.com/mskcc/tempo">Tempo</a>, a pipeline from the
-MSKCC CMO Computational Sciences group. The <code>tempo</code> folder
-holds its output as it was produced. The Tempo documentation describes
-these files: <a
+MSKCC CMO Computational Sciences group, which aligned the reads and
+called the variants. The <code>tempo</code> folder holds its output as
+it was produced. The Tempo documentation describes these files: <a
 href="https://github.com/mskcc/tempo/blob/develop/README.md">Tempo
 README</a>.</p>
 <ul>
-<li><code>bams</code>: per-sample QC (fastp for exomes, Alfred,
-Qualimap, Conpair pileups, CollectHsMetrics for exomes, MultiQC). The
-BAM files are not delivered.</li>
-<li><code>somatic</code>: per tumor/normal pair results: mutation calls
-(VCF and MAF), FACETS copy number, Conpair concordance and
-contamination, and for WGS structural variants.</li>
+<li><code>bams/&lt;sample&gt;</code>: per-sample QC: fastp (reads),
+Alfred and Qualimap (alignment), Picard CollectHsMetrics (capture),
+Conpair pileups, and MultiQC. The BAM files are not delivered.</li>
+<li><code>somatic/&lt;tumor&gt;__&lt;normal&gt;</code>: per-pair
+results: mutation calls from Mutect2 and Strelka2 (VCF) and the combined
+MAF (<code>combined_mutations</code>), Manta (candidate indels for
+Strelka2), FACETS copy number, and Conpair concordance and
+contamination.</li>
 <li><code>cohort_level/default_cohort</code>: the same results merged
 across all pairs, for example <code>mut_somatic.maf</code> and
-<code>sample_data.txt</code>. For WGS, <code>sample_data.txt</code> also
-holds the mutational signature results.</li>
-<li><code>post/qc</code> (exomes): Picard CollectHsMetrics, rerun by
-adagio on the same BAMs with a coverage cap of 1000x. Tempo’s files in
+<code>sample_data.txt</code>.</li>
+<li><code>post/qc</code>: Picard CollectHsMetrics
+(<code>&lt;sample&gt;.hs_metrics.txt</code>), rerun by adagio on the
+same BAMs with a coverage cap of 1000x, and Picard
+CollectAlignmentSummaryMetrics (<code>&lt;sample&gt;.asm.txt</code>),
+which Tempo does not run. Tempo’s CollectHsMetrics files in
 <code>bams</code> use Picard’s default cap of 200x, so for samples
 covered deeper than 200x their median target coverage stops at 200 and
 the fold-80 base penalty and HS penalties can be off. Use the files in
 <code>post/qc</code> for these metrics. This is
 <code>tempo/&lt;no&gt;/post/qc</code>, not the QC report folder
-<code>post/qc</code> described below.</li>
+<code>post/qc</code>.</li>
 <li><code>pipeline_info</code>: Nextflow run reports.</li>
 <li><code>runlog</code>: the run command, copies of the input mapping
 and pairing files, and <code>pair_check.txt</code>, which lists any
@@ -112,13 +116,50 @@ workflow.</li>
 </ul>
 <p>To save space, the BAM and snp-pileup files are not delivered. If you
 need them, please contact us.</p>
-<h2 id="post-folder">Post Folder</h2>
-<p>The mutation, copy number and structural variant reports are in
-<code>post/reports</code>. The QC reports, PDF and Excel, are in
-<code>post/qc</code>. The FACETS plots and segment files are in
-<code>post/plots/facets</code>.</p>
-<h3 id="snv-report-proj_no_snv_report01_v4.xlsx">SNV Report
-(<code>Proj_&lt;no&gt;_SNV_Report01_v4.xlsx</code>)</h3>
+<h2 id="exome-qc-reports-postqcproj_no_qcwesrpt_v1_">Exome QC Reports
+(<code>post/qc/Proj_&lt;no&gt;_qcWESRpt_v1_*</code>)</h2>
+<p>Each sample’s QC metrics are compared with a QC background: tumor and
+normal samples of earlier exome projects with the same capture target,
+sequenced on the same sequencer technology (NovaSeq X or NovaSeq 6000).
+A value is WARN when it is more than 1.5 IQR (interquartile ranges) past
+the middle half of the background on the bad side of the metric, and
+FAIL when it is more than 3 IQR past it; for percentages the quartiles
+are taken on a log-odds scale. Conpair contamination and concordance use
+fixed limits instead: contamination is WARN from 2% and FAIL from 5%,
+and concordance is FAIL below 95%. Each report ends with a glossary of
+its terms and marks.</p>
+<ul>
+<li><code>Proj_&lt;no&gt;_qcWESRpt_v1_summary.pdf</code>: the key
+metrics, a page on tumor/normal concordance and sex, every other metric
+with a FAIL, and a table of every FAIL and WARN.</li>
+<li><code>Proj_&lt;no&gt;_qcWESRpt_v1_flagged.xlsx</code>: the table of
+every FAIL and WARN, with metric IDs and unrounded values.</li>
+<li><code>Proj_&lt;no&gt;_qcWESRpt_v1_samples.pdf</code>: one page per
+tumor/normal pair, modeled on Hartwig’s QSee report: a table of the
+pair’s QC metrics against the background, including FACETS copy number,
+contamination and concordance; target coverage, insert size, GC bias and
+duplicate frequency plots; and the tumor’s genes where a variant is most
+likely to be missed. Then a table of every flag of each pair.</li>
+</ul>
+<p>These reports are not made when there is no QC background for the
+project’s capture target or sequencer; the project then has no exome QC
+report. When a project has pairs on both sequencer technologies, only
+the samples PDF is made, and each pair is compared with the background
+of its own technology.</p>
+<p>The FACETS QC report, also in <code>post/qc</code>, is described in
+the second part.</p>
+<h1 id="reports-in-every-project">Reports in Every Project</h1>
+<p>The reports below are made for exome (WES) and whole-genome (WGS)
+projects alike. The layout of the delivery, the Tempo output and the
+reports made for only one assay are in the assay part of this document
+(<code>output_WES.md</code> or <code>output_WGS.md</code>, which comes
+first in the PDF).</p>
+<p>In the names below, <code>&lt;no&gt;</code> is the project number.
+The mutation and copy number reports are in <code>post/reports</code>,
+the QC reports in <code>post/qc</code>, and the FACETS plots and segment
+files in <code>post/plots/facets</code>.</p>
+<h2 id="snv-report-postreportsproj_no_snv_report01_v4.xlsx">SNV Report
+(<code>post/reports/Proj_&lt;no&gt;_SNV_Report01_v4.xlsx</code>)</h2>
 <p>Somatic mutations from Tempo’s filtered cohort MAF
 (<code>mut_somatic.maf</code>).</p>
 <p><strong>Sample Data.</strong> One row per tumor:</p>
@@ -177,8 +218,8 @@ cohort on cBioPortal (2024-08-09) with a mutation in the gene.</li>
 pairing file has no mutation calls. Lists the tumor, the normal, the
 workflow and the missing file. Do not use the Sample Data values of a
 pair listed here.</p>
-<h3 id="facets-report-proj_no_facets_v5.xlsx">FACETS Report
-(<code>Proj_&lt;no&gt;_facets_v5.xlsx</code>)</h3>
+<h2 id="facets-report-postreportsproj_no_facets_v5.xlsx">FACETS Report
+(<code>post/reports/Proj_&lt;no&gt;_facets_v5.xlsx</code>)</h2>
 <p>Copy number results from FACETS. Samples that do not pass the FACETS
 check (above) are left out of the <code>armLevel</code> and
 <code>geneLevelFocal</code> sheets and the <code>.seg</code> files.</p>
@@ -187,18 +228,18 @@ check (above) are left out of the <code>armLevel</code> and
 for every tumor.</li>
 <li><code>armLevel</code>: copy number state of each autosomal
 chromosome arm.</li>
-<li><code>geneLevelFocal</code>: genes on a focal gain or loss (segment
-1 Mb or shorter) in at least one tumor, where all focal gains and losses
-at the gene go the same direction, with the percentage of tumors with a
-loss, gain or copy-neutral LOH at the gene.</li>
+<li><code>geneLevelFocal</code>: autosomal genes on a focal gain or loss
+(segment 1 Mb or shorter) in at least one tumor, where all focal gains
+and losses at the gene go the same direction, with the percentage of
+tumors with a loss, gain or copy-neutral LOH at the gene.</li>
 <li><code>facetsQC</code>: the FACETS QC metrics and flags for every
 tumor.</li>
 <li><code>facetsParams</code>: the FACETS version and parameters.</li>
 <li><code>MissingPairs</code>: present only when a pair in the pairing
 file has no FACETS output; lists the pair and the missing file.</li>
 </ul>
-<h3 id="facets-qc-report-proj_no_facetsqcrpt_v1.xlsx">FACETS QC Report
-(<code>Proj_&lt;no&gt;_facetsQCRpt_v1.xlsx</code>)</h3>
+<h2 id="facets-qc-report-postqcproj_no_facetsqcrpt_v1.xlsx">FACETS QC
+Report (<code>post/qc/Proj_&lt;no&gt;_facetsQCRpt_v1.xlsx</code>)</h2>
 <p>One row per tumor: purity, ploidy, dipLogR, whole genome doubling,
 fraction of the genome altered, counts of amplifications and homozygous
 deletions, fraction of the genome homozygously deleted, number of
@@ -206,64 +247,18 @@ segments, the overall <code>facets_qc</code> flag, and
 <code>FailedFilters</code>, the names of the QC checks the sample
 failed. A <code>MissingPairs</code> sheet is added when a pair in the
 pairing file has no FACETS output.</p>
-<h3 id="qc-report-proj_no_qcrpt01.pdf">QC Report
-(<code>Proj_&lt;no&gt;_qcRpt01.pdf</code>)</h3>
-<p>WGS only; exomes get the exome QC reports below instead. Plots of
-Conpair tumor/normal concordance and contamination for each pair. When a
-pair in the pairing file has no Conpair output, a last page lists
-it.</p>
-<h3 id="exome-qc-reports-proj_no_qcwesrpt_v1_">Exome QC Reports
-(<code>Proj_&lt;no&gt;_qcWESRpt_v1_*</code>)</h3>
-<p>Exomes only. Each sample’s QC metrics are compared with a QC
-background: tumor and normal samples of earlier exome projects with the
-same target set, sequenced on the same sequencer technology (NovaSeq X
-or NovaSeq 6000). A value is WARN when it is more than 1.5 IQR
-(interquartile ranges) past the middle half of the background on the bad
-side of the metric, and FAIL more than 3 IQR past it. Conpair
-contamination and concordance use fixed limits instead. Each report ends
-with a glossary of its terms and marks.</p>
-<ul>
-<li><code>Proj_&lt;no&gt;_qcWESRpt_v1_summary.pdf</code>: the key
-metrics, a concordance and sex check page, every other metric with a
-FAIL, and a table of every FAIL and WARN.</li>
-<li><code>Proj_&lt;no&gt;_qcWESRpt_v1_flagged.xlsx</code>: the table of
-every FAIL and WARN, with metric IDs and unrounded values.</li>
-<li><code>Proj_&lt;no&gt;_qcWESRpt_v1_samples.pdf</code>: one page per
-tumor/normal pair, modeled on Hartwig’s QSee report: a table of QC
-metrics against the background, target coverage, insert size, GC bias
-and duplicate frequency plots, and the tumor’s genes where a variant is
-most likely to be missed. Then a table of every flag of each pair.</li>
-</ul>
-<p>These reports are not made when there is no QC background for the
-project’s target set or sequencer; the project then has no QC PDF. When
-a project has pairs on both sequencer technologies, only the samples PDF
-is made, and each pair is compared with the background of its own
-technology.</p>
-<h3 id="wgs-reports">WGS Reports</h3>
-<ul>
-<li><code>Proj_&lt;no&gt;_SV_Report01_v8.xlsx</code>: somatic structural
-variants, with per-sample counts (<code>SampleData</code>), recurrent
-gene pairs (<code>SVFreq</code>), all calls (<code>SVEvents</code>), and
-a description of every column (<code>ColDescriptions</code>). If no SVs
-were called, <code>README_NoSVs.txt</code> is written instead.</li>
-<li><code>Proj_&lt;no&gt;_All_Report01_v2.xlsx</code>: SVs, mutations
-and focal copy number changes combined by sample and by gene.
-<code>DESCRIPTION_ALL_REPORT.md</code> explains it.</li>
-<li><code>Proj_&lt;no&gt;_WGSStats_v1.xlsx</code> and <code>.pdf</code>
-(in <code>post/qc</code>): whole-genome coverage and alignment
-statistics for each sample.</li>
-</ul>
-<h3 id="plots-and-segmentation-files-plotsfacets">Plots and Segmentation
-Files (<code>plots/facets</code>)</h3>
+<h2 id="plots-and-segmentation-files-postplotsfacets">Plots and
+Segmentation Files (<code>post/plots/facets</code>)</h2>
 <ul>
 <li><code>&lt;sample&gt;__&lt;normal&gt;_purity.CNCF.png</code>: FACETS
-copy number profile for each tumor.</li>
+copy number profile for each tumor and its matched normal.</li>
 <li><code>Proj_&lt;no&gt;_Filtered_facets_hisens.seg</code>,
 <code>Proj_&lt;no&gt;_Filtered_facets_purity.seg</code>: FACETS segments
 from the high-sensitivity and purity fits, for samples that pass the
 FACETS check. These are tab-delimited and can be loaded into IGV.</li>
 </ul>
-<h3 id="pipeline-info">Pipeline Info</h3>
+<h2 id="pipeline-info-postpipeline_info">Pipeline Info
+(<code>post/pipeline_info</code>)</h2>
 <ul>
 <li><code>version.txt</code>: date, pipeline code location and version,
 and assay type.</li>
