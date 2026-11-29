@@ -1,5 +1,19 @@
 #!/bin/bash
 
+echo -e "\nERROR: doGermlinePost.sh needs to be fixed before it is used; see the comment at the top of $0\n"
+exit 1
+
+#
+# TO FIX: bring this in line with doPost.sh and the somatic delivery
+#   - Docs: it copies the somatic output doc (output_WES/WGS.html) to
+#     germline/pipeline_info/output.html. It needs a germline output
+#     doc, copied to germline/docs like doPost.sh does for post/docs.
+#   - Checks: no set -e, no status file, no ASSAY_TYPE check; a failed
+#     step (e.g. the cp of *pdf when there is none) is not caught.
+#     Follow doPost.sh (post_status.txt, run_step, stop on an unknown
+#     assay) so bin/deliverGermline.sh can refuse a failed run.
+#
+
 #
 #  Version 2
 #
