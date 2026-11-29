@@ -2,7 +2,7 @@
 
 ## adagio
 - **Cordelia**
-- **Version:** v3.2.3
+- **Version:** v3.2.4
 
 ## Submodules
 

@@ -1,5 +1,145 @@
 # Changelog
 
+## v3.2.4 [2026-11-29] - Cordelia Patch: Exome QC Report, Delivery Checks, Per-Assay Docs
+
+Patch release on the Cordelia line. 54 commits since v3.2.3. Tempo
+submodule unchanged (`a7ecd35a`). IRIS only.
+
+### Added
+- `scripts/qcWESReportV1.R` (developed as `qcReport02.R`): exome QC
+  report against the QC background database of the project's target
+  (`idt_v2` only so far) and sequencer technology (NovaSeq X or NovaSeq
+  6000, from the instrument IDs in the fastp files), with the project's
+  own samples left out. A value is WARN at 1.5 IQR and FAIL at 3 IQR
+  past the background box of its type on the metric's bad side
+  (quartiles of percentages on a log-odds scale); Conpair has fixed
+  limits (contamination WARN from 2%, FAIL from 5%; concordance FAIL
+  below 95%). Outputs in `post/qc`:
+  `Proj_<no>_qcWESRpt_v1_summary.pdf` (key metrics, a concordance and
+  sex page, other metrics with a FAIL, the table of flags, a glossary),
+  `_flagged.xlsx`, and `_samples.pdf` (one page per pair, modeled on
+  Hartwig's QSee: metrics table, coverage, insert size, GC bias and
+  duplicate plots, flagged metrics, genes most likely to miss a
+  variant); the internal R&D report `_full.pdf` goes to
+  `out/<ID>/post/qc`. Pairs on both technologies: the samples PDF only,
+  each pair against its own technology. No background: a WARNING and
+  no report. Fatal: a sample with no fastp files or no Picard files,
+  lanes or a pair on two technologies, unknown samples among known
+  ones. `-d` writes the pair pages with layout boxes
+  (`_design.pdf`, `_design_boxes.xlsx`) [`e79e2ba`, `d979082`,
+  `fdf9107`, `e799e59`, `d7b24e4`, `bc7b0bb`, `af52aea`, `e27a694`,
+  `dffb800`, `786a1fc`, `b0114ba`, `baed5da`, `7ec19c0`, `69c247f`,
+  `884dbc3`, `10e1d50`, `37f94e4`]
+- The report's shared code in `scripts/rsrc/`: `qc_metric_info.R`
+  (units, labels, flag rules), `qc_plots.R`, `qc_sex.R` (sex from the
+  Alfred ChrX and ChrY ratios, called from the normal), `qc_glossary.R`,
+  `qc_pair_page.R`, `qc_pair_data.R`, `qc_pair_glossary.R`, and the
+  metric lists `metricInfo.tsv`, `keyMetrics.txt`, `fullMetrics.txt`,
+  `scanMetrics.txt`, `anomalyExclude.txt`, `redundantMetrics.txt`,
+  `discardMetrics.txt` [`9a2a833`, `4ef2d0f`, `4214671`, `8f6fa2b`,
+  `7bc7c65`, `7b6e097`, `b039c56`]
+- `scripts/qcdb/rsrc/qcdb_project_metrics.R`: a project's QC metrics
+  computed with the readers and definitions of `buildQCDb.R`
+  [`3741acf`, `db5ff46`, `c4b3acd`]
+- `scripts/qcdb/rsrc/qcdb_seq_tech.R`: sequencer technology from the
+  instrument ID (`LH` NovaSeq X, `A` NovaSeq 6000) [`8ec1c76`]
+- `scripts/qcdb/makeTargetGC.R` and `runMakeTargetGC.sh`: GC of each
+  exome target; `assets/qcdb/IDT_Exome_v2_FP_b37_targets.plus5bp.gc.tsv.gz`
+  (197,379 IDT v2 targets) [`f66da1a`]
+- `scripts/qcgenes/buildQCGenes.R`: gene lists and gene-to-target maps
+  for the missed-variant panel (OncoKB, Hartwig, IntOGen, OncoTree);
+  outputs stay outside git in `Resources/QCGenes/<version>` [`26903f1`]
+- `buildQCDb.R`: `ASM_` columns from CollectAlignmentSummaryMetrics,
+  `--version`, and a stop if the output `.rds` exists [`6b72e6e`];
+  one database from several runs (`--out=DIR1,DIR2`), `PROJECT_ID`,
+  `SEQ_TECH` and `INSTRUMENT` per sample, and the tables
+  `dist$fastp_dup_hist`, `dist$target_gc_bias`, `dist$gene_mvlh` and
+  `FACETS_N_HOMDEL_GENES` [`c4b3acd`, `49a88ba`]
+- QC database versions `261123b` (the 400 samples with `ASM_`) and
+  `261127`, now current: 276 pairs, 547 samples, the 200 pairs plus 76
+  NovaSeq X DMP pairs [`6b72e6e`, `b561f91`]
+- `doPicardQC.sh -t` (default `hs,asm`) adds Picard
+  CollectAlignmentSummaryMetrics (`<SAMPLE>.asm.txt`), which Tempo does
+  not run [`2cf74cb`]; `-w` waits for the array, then checks that every
+  sample has both files [`f814856`]
+- `post_status.txt` in the project folder (not delivered), written by
+  `doPost.sh`: `RUNNING`, then `OK` with the steps' WARNING lines, or
+  `FAILED` with the step, its exit code and the end of its output
+  [`8c59a2a`]
+- Output docs per assay: `docs/output_WES.md` and `output_WGS.md` hold
+  the assay parts and `docs/output.md` the shared part;
+  `docs/MAKE_DOCS.sh` builds `docs/output_{WES,WGS}.{pdf,html}`, and
+  `doPost.sh` copies the assay's pair to `post/docs` [`ac2be9c`,
+  `a25d778`]
+- Delivery email templates per assay: `assets/delivery_email_WES.txt`
+  and `delivery_email_WGS.txt` [`aa0fac1`]
+- `.mailmap` to show one author in `git log` [`aba8725`]
+
+### Changed
+- `scripts/hsmetrics/` is now `scripts/picardqc/` (`doHsMetrics.sh` to
+  `doPicardQC.sh`, `runHsMetrics.sh` to `runPicardQC.sh`) [`2cf74cb`]
+- `runTempoWESCohort.sh` runs `doPicardQC.sh -w`: the run job ends only
+  when the Picard files are there, and exits 4 if any is missing (the
+  pair check's exit 3 takes precedence) [`8c6deeb`, `f814856`]
+- `doPost.sh` runs with `set -eu -o pipefail`, runs each R step through
+  `run_step()`, runs `qcWESReportV1.R` for exomes, stops at once unless
+  `ASSAY_TYPE` is `exome` or `genome`, and repeats the warnings at the
+  end [`8c59a2a`, `ac2be9c`]
+- Every QC output, PDF and xlsx, of `qcReport01.R`, `qcWESReportV1.R`
+  and `getWGSStats.R` goes to `post/qc` instead of `post/reports`
+  [`37f94e4`]
+- `qcReport01.R` takes the assay; for exomes it writes only the FACETS
+  QC table, no `qcRpt01.pdf` [`37f94e4`]
+- `deliver.sh` stops before writing anything, also with `-n`, unless
+  `post_status.txt` starts with `OK`, `ASSAY_TYPE` is `exome` or
+  `genome`, a request form (`README.txt` or `REQUEST.txt`) is in the
+  project folder or its parent, and `post/docs` has the output doc
+  [`8c59a2a`, `aa0fac1`, `e117faa`, `6ab0504`]
+- `deliver.sh` never delivers `*_qcWESRpt_v1_full.pdf`, and the
+  `Map/sbam` copy also leaves out `*.cram` and `*.crai` [`31ab4dd`,
+  `aa0fac1`]
+- The delivery email is a short list of folders that points to
+  `post/docs/output_<WES|WGS>.html`, with GitHub links to the output
+  PDF and `methods.md` at the release tag; nothing to attach. Two tags
+  are left: `{MAPPING}` (WGS, kept when the `mapping` folder is
+  delivered) and `{QCHEAD}` (WES, the `post/qc` line, dropped when that
+  folder is empty). A WARNING when an exome project has no QC report
+  or tags are left in the email [`aa0fac1`, `6ab0504`, `cdc1e43`,
+  `ff25c5a`]
+- `bin/readme2yaml.R` reads the first of `README.txt`, `REQUEST.txt`,
+  `../README.txt`, `../REQUEST.txt` [`e117faa`]
+- `clean.sh` also removes `post_status.txt`, so a cleaned project needs
+  `doPost.sh` again before delivery [`8c59a2a`]
+- `doGermlinePost.sh` is disabled: it prints an error and exits 1 until
+  it is brought in line with `doPost.sh` (TO FIX list in its header)
+  [`aefc286`]
+- Docs: `docs/methods.md` QC paragraph (the exome QC report and its
+  rule, Tukey 1977, CollectAlignmentSummaryMetrics, the SMap Picard
+  metrics for genomes); `README.md`, `CLAUDE.md` and the
+  `scripts/picardqc`, `scripts/qcdb` and `scripts/qcgenes` READMEs
+  [`b8f64e3`, `edc6e9c`, `2a409ab`, `0e68ab2`, `ddb11d1`, `f685306`,
+  `383c7ba`]
+
+### Fixed
+- A failed `doPost.sh` step went unnoticed and the project could still
+  be delivered; now `post_status.txt` says `FAILED` and `deliver.sh`
+  refuses [`8c59a2a`]
+- The WES run job ended while the Picard array still ran, and a Picard
+  failure was only printed in the run log [`f814856`]
+- A project with only `REQUEST.txt` got no `project.yaml`, and the
+  permissions step ran without it; `readme2yaml.R` exited 0 when the
+  project number was not in the path [`e117faa`]
+
+### Removed
+- `assets/delivery_email_template.txt`, `docs/output.html` and
+  `docs/output.pdf`, replaced by the per-assay files [`ac2be9c`,
+  `aa0fac1`]
+- `post/pipeline_info/output.html` from the delivery; `doPost.sh`
+  removes one left by an older run [`a25d778`]
+- The `Attach:` line of `deliver.sh` [`6ab0504`]
+
+See `docs/releases/CHANGE_REPORT_v3.2.4.md` for the full release narrative.
+
 ## v3.2.3 [2026-11-23] - Cordelia Patch: Pair Checks, Delivery, QC Database, Uncapped HsMetrics
 
 Patch release on the Cordelia line. 45 commits since v3.2.2. Tempo

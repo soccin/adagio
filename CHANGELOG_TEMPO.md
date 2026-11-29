@@ -2,6 +2,12 @@
 
 This changelog documents all changes to the tempo submodule from commit `00eb724` to `a7ecd35a` (26 commits total).
 
+## adagio v3.2.4 (2026-11-29)
+
+No tempo change; still `a7ecd35a` on `devs-iris`. The CollectHsMetrics
+and CollectAlignmentSummaryMetrics runs (`scripts/picardqc/`) and the
+exome QC report are in adagio, not in tempo.
+
 ## adagio v3.2.3 (2026-11-23)
 
 No tempo change; still `a7ecd35a` on `devs-iris`. The uncapped
