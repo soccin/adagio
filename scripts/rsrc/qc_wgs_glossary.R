@@ -102,9 +102,19 @@ wgs_sex_entries <- function() {
         mutate(text = as.character(text))
 }
 
+# A ring as the pages draw it: the exome report's key ring (qc_glossary.R)
+# at WGS_RING_SCALE of its thickness
+wgs_ring_key <- function(levels, x) {
+    key_points(21, 3.5, unname(LEVEL_COLORS[levels]), stroke = 1.2 * WGS_RING_SCALE, x = x)
+}
+
 # Keys of the summary glossary (no background box or grey dots)
 wgs_summary_glossary_keys <- function() {
-    summary_glossary_keys()[c("ringFail", "ringWarn", "rings", "circles", "label", "limits", "dashed")]
+    c(
+        list(ringFail = wgs_ring_key("FAIL", 0.5), ringWarn = wgs_ring_key("WARN", 0.5),
+             rings = wgs_ring_key(c("WARN", "FAIL"), c(0.3, 0.7))),
+        summary_glossary_keys()[c("circles", "label", "limits", "dashed")]
+    )
 }
 
 #
@@ -173,7 +183,10 @@ wgs_summary_glossary_entries <- function(ctx) {
 # summaryName, xlsxName.
 #
 wgs_pair_glossary_keys <- function() {
-    pair_glossary_keys()[c("circles", "rings", "cells", "limits", "lines", "median")]
+    c(
+        list(rings = wgs_ring_key(c("WARN", "FAIL"), c(0.3, 0.7))),
+        pair_glossary_keys()[c("circles", "cells", "limits", "lines", "median")]
+    )
 }
 
 wgs_pair_glossary_subtitle <- function() {

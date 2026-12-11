@@ -19,7 +19,9 @@
 #                   pair's metrics as a table (values, with the limits
 #                   on an axis per block of rows) at the left; Picard's
 #                   genome coverage and insert size histograms (tumor
-#                   up, normal down) at the right
+#                   up, normal down) at the right, and under them the
+#                   table's copy number and mutation rows. Text, points
+#                   and lines WGS_PAIR_SCALE times the exome page's
 #
 # Needs qc_metric_info.R, qc_plots.R, qc_pair_page.R and
 # qc_wgs_metrics.R.
@@ -83,9 +85,8 @@ SHADE_ALPHA <- 0.15
 # The shaded ranges of a panel's rows. lims: Y (the row), SIDE (HIGH or
 # LOW), LEVEL and X (the limit on the panel's axis). FAIL: past the FAIL
 # limit to the panel edge. WARN: from the WARN limit to the FAIL limit,
-# or to the edge when there is none. xLow: the left edge, -Inf, or a
-# value far left of the axis on a log axis (where -Inf is NaN). Returns
-# Y, LEVEL, XMIN, XMAX.
+# or to the edge when there is none. xLow: the left edge
+# (axis_left_edge, qc_pair_page.R). Returns Y, LEVEL, XMIN, XMAX.
 #
 shade_ranges <- function(lims, xLow = -Inf) {
     byRow <- lims |>
@@ -116,8 +117,12 @@ shade_ranges <- function(lims, xLow = -Inf) {
 # tumors), or one row for a pair metric; each row's WARN and FAIL ranges
 # are shaded (its own limits: the coverage floors differ by type).
 # Flagged samples get a ring and, up to N_LABEL of them (FAIL first,
-# then the farthest past the limit), a label.
+# then the farthest past the limit), a label. The rings are
+# WGS_RING_SCALE as thick as the exome report's, here and on the pair
+# pages.
 #
+WGS_RING_SCALE <- 1 / 3
+
 wgs_panel <- function(info, bg, proj, lims, fillTypes) {
     metric <- info$METRIC
     proj <- proj |> mutate(TYPE = draw_type(metric, TYPE))
@@ -150,9 +155,7 @@ wgs_panel <- function(info, bg, proj, lims, fillTypes) {
     # most of it, its shading all of it
     halfHeight <- if (len(rows) == 1) 0.85 else 0.4
     halfBand <- if (len(rows) == 1) 1 else 0.5
-    logAxis <- suppressWarnings(is.infinite(ax$scale$transform(0)))
-    xLow <- if (logAxis) ax$lim[1] / 1000 else -Inf
-    shades <- shade_ranges(lims, xLow) |> mutate(YMIN = Y - halfBand, YMAX = Y + halfBand)
+    shades <- shade_ranges(lims, axis_left_edge(ax)) |> mutate(YMIN = Y - halfBand, YMAX = Y + halfBand)
     shadeLayers <- map(names(SHADE_COLORS), \(lv) {
         geom_rect(data = shades |> filter(LEVEL == lv), aes(xmin = XMIN, xmax = XMAX, ymin = YMIN, ymax = YMAX),
                   inherit.aes = FALSE, fill = SHADE_COLORS[[lv]], alpha = SHADE_ALPHA, show.legend = FALSE)
@@ -165,7 +168,8 @@ wgs_panel <- function(info, bg, proj, lims, fillTypes) {
                      linetype = "11", linewidth = LIMIT_WIDTH) +
         geom_point(data = proj, aes(fill = TYPE), shape = 21, colour = "black", stroke = 0.5, size = 2.2,
                    show.legend = TRUE) +
-        geom_point(data = flagged, aes(colour = RING), shape = 21, fill = NA, size = 5, stroke = 1.6) +
+        geom_point(data = flagged, aes(colour = RING), shape = 21, fill = NA, size = 5,
+                   stroke = 1.6 * WGS_RING_SCALE) +
         geom_label_repel(
             data = labeled,
             aes(label = LABEL),
@@ -285,27 +289,47 @@ WGS_PAIR_ROWS <- tribble(
 WGS_COV_BIN <- 2
 WGS_INS_BIN <- 10
 
+#
+# Pair page layout. The groups of WGS_PAIR_GROUPS_RIGHT go in a second
+# table under the histograms (the left table was too crowded with every
+# row, the histograms larger than they need to be). Text, points and
+# lines are WGS_PAIR_SCALE times the exome page's (sizeScale of the
+# shared functions, qc_pair_page.R). Relative widths: the table's text
+# and value columns, then the left and right columns of the page.
+# Relative heights of the right column: the coverage and insert size
+# plots and the table under them, tuned (with the page rendered) so the
+# rows of the two tables are about the same height.
+#
+WGS_PAIR_SCALE <- 1.3
+WGS_PAIR_GROUPS_RIGHT <- c("Copy number (FACETS)", "Mutations and SVs")
+WGS_TABLE_WIDTHS <- c(2.6, 4.64)
+WGS_PAIR_COLUMNS <- c(7.24, 6.6)
+WGS_RIGHT_HEIGHTS <- c(1, 1, 2)
+
 # No background: the boxes and bands of the exome pages are empty
 EMPTY_BOXES <- tibble(METRIC = character(), TYPE = character(), LOWER = numeric(), MIDDLE = numeric(),
                       UPPER = numeric(), WMIN = numeric(), WMAX = numeric())
 EMPTY_BAND <- tibble(TYPE = character(), BIN = numeric(), LO = numeric(), HI = numeric())
 
-# The table: column heads, then the text and the points of each block.
-# vals: SAMPLE, TYPE, METRIC, VALUE, LEVEL, TEXT; lims: METRIC, TYPE,
-# LEVEL, LIMIT.
-wgs_pair_table <- function(vals, lims) {
-    blocks <- WGS_PAIR_ROWS |>
+# A table: column heads (heads = TRUE), then the text and the points of
+# each block. rows: rows of WGS_PAIR_ROWS; vals: SAMPLE, TYPE, METRIC,
+# VALUE, LEVEL, TEXT; lims: METRIC, TYPE, LEVEL, LIMIT.
+wgs_pair_table <- function(rows, vals, lims, heads = TRUE) {
+    s <- WGS_PAIR_SCALE
+    blocks <- rows |>
         mutate(BLOCK = consolidate_blocks(GROUP, AXIS), FIRST_IN_GROUP = !duplicated(GROUP))
     cells <- blocks |>
         group_split(BLOCK) |>
         map(\(rows) list(
-            text_block(rows, vals |> filter(METRIC %in% rows$METRIC), if (rows$FIRST_IN_GROUP[1]) rows$GROUP[1]),
+            text_block(rows, vals |> filter(METRIC %in% rows$METRIC), if (rows$FIRST_IN_GROUP[1]) rows$GROUP[1],
+                       sizeScale = s, stripes = TRUE),
             box_block(rows, EMPTY_BOXES, vals |> filter(METRIC %in% rows$METRIC),
-                      lims |> filter(METRIC %in% rows$METRIC), axisFn = \(v) wgs_axis(rows$AXIS[1], v))
+                      lims |> filter(METRIC %in% rows$METRIC), axisFn = \(v) wgs_axis(rows$AXIS[1], v),
+                      sizeScale = s, ringScale = WGS_RING_SCALE, stripes = TRUE)
         )) |>
         list_flatten()
-    heights <- c(PAIR_TABLE_HEAD, blocks |> count(BLOCK) |> pull(n) + 2 * ROW_PAD)
-    wrap_plots(c(table_header(), cells), ncol = 2, widths = PAIR_TABLE_WIDTHS, heights = heights)
+    heights <- c(if (heads) PAIR_TABLE_HEAD, blocks |> count(BLOCK) |> pull(n) + 2 * ROW_PAD)
+    wrap_plots(c(if (heads) table_header(s), cells), ncol = 2, widths = WGS_TABLE_WIDTHS, heights = heights)
 }
 
 #
@@ -326,10 +350,10 @@ wgs_pair_page <- function(p, ctx) {
         filter(is.finite(X), !is.na(FRAC))
     covPlot <- mirror_plot(ctx$covBinned |> inner_join(sampleType, by = "SAMPLE"), EMPTY_BAND,
                            at_median(ctx$covBinned, "WGS_MEDIAN_COVERAGE", WGS_COV_BIN),
-                           "Genome coverage", "Coverage (x)", "Genome bases", ctx$covMax)
+                           "Genome coverage", "Coverage (x)", "Genome bases", ctx$covMax, WGS_PAIR_SCALE)
     insPlot <- mirror_plot(ctx$insBinned |> inner_join(sampleType, by = "SAMPLE"), EMPTY_BAND,
                            at_median(ctx$insBinned, "ISM_MEDIAN_INSERT_SIZE", WGS_INS_BIN),
-                           "Insert size", "Insert size (bp)", "Read pairs", ctx$insMax)
+                           "Insert size", "Insert size (bp)", "Read pairs", ctx$insMax, WGS_PAIR_SCALE)
 
     tMeta <- ctx$sampleMeta |> filter(SAMPLE == p$TUMOR_ID)
     nMeta <- ctx$sampleMeta |> filter(SAMPLE == p$NORMAL_ID)
@@ -338,8 +362,10 @@ wgs_pair_page <- function(p, ctx) {
         pair_meta_text(tMeta, nMeta, ctx$sexTbl |> filter(PAIR == p$PAIR)),
         worst_flag_line(hits, ctx$labels)
     )
-    right <- wrap_plots(covPlot, insPlot, ncol = 1)
-    body <- wrap_plots(wgs_pair_table(vals, ctx$lims), right, widths = c(sum(PAIR_TABLE_WIDTHS), PAIR_PLOTS_WIDTH))
+    left <- wgs_pair_table(WGS_PAIR_ROWS |> filter(!GROUP %in% WGS_PAIR_GROUPS_RIGHT), vals, ctx$lims)
+    under <- wgs_pair_table(WGS_PAIR_ROWS |> filter(GROUP %in% WGS_PAIR_GROUPS_RIGHT), vals, ctx$lims, heads = FALSE)
+    right <- wrap_plots(covPlot, insPlot, under, ncol = 1, heights = WGS_RIGHT_HEIGHTS)
+    body <- wrap_plots(left, right, widths = WGS_PAIR_COLUMNS)
     wrap_plots(wrap_elements(full = header$grob), body, ncol = 1,
                heights = grid::unit(c(header$height, 1), c("in", "null")))
 }

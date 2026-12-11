@@ -28,7 +28,8 @@
 #   Proj_<no>_qcWGSRpt_v1_samples.pdf
 #       one landscape legal page per tumor/normal pair (rsrc/
 #       qc_wgs_plots.R): a table of the pair's metrics with their
-#       limits, and Picard's genome coverage and insert size histograms.
+#       limits, and Picard's genome coverage and insert size histograms
+#       with the table's copy number and mutation rows under them.
 #       Then a table of every flag of each pair, and a legend and
 #       glossary
 #   Proj_<no>_qcWGSRpt_v1_metrics.xlsx
