@@ -53,9 +53,10 @@ Nextflow config files:
 ### Post-processing reports (`scripts/`)
 
 All scripts run from the project directory (where `out/` lives). `doPost.sh`
-runs the first seven (`qcWESReportV1.R` for exomes only, after
-`qcReport01.R`); `doGermlinePost.sh` runs the germline reports (disabled
-for now; see its header).
+runs the first seven (`qcWESReportV1.R` for exomes only and
+`qcWGSReportV1.R` for genomes only, after `qcReport01.R`);
+`doGermlinePost.sh` runs the germline reports (disabled for now; see its
+header).
 
 Output folders: mutation, copy number and SV reports go to
 `post/reports`; every QC output, PDF and xlsx, to `post/qc`; FACETS
@@ -66,12 +67,13 @@ writes the Picard files.
 | Script | Output |
 |--------|--------|
 | `report01.R <ASSAY>` | Main somatic mutation Excel report |
-| `qcReport01.R <ASSAY>` | FACETS QC report (`post/qc/Proj_<no>_facetsQCRpt_v1.xlsx`), and for genomes only the QC metrics report (`post/qc/Proj_<no>_qcRpt01.pdf`); for exomes it makes no PDF and removes one left by an earlier run |
+| `qcReport01.R <ASSAY>` | FACETS QC report (`post/qc/Proj_<no>_facetsQCRpt_v1.xlsx`) and `facetsFailedSamples`. No QC PDF for either assay (the argument is not used): it removes a `Proj_<no>_qcRpt01.pdf` left by an earlier run |
 | `qcWESReportV1.R` | Exomes only: QC against the QC background database (`qcdb/`), `Proj_<no>_qcWESRpt_v1_{summary,samples}.pdf` and `_flagged.xlsx` in `post/qc`, and the internal R&D report `_full.pdf` in `out/<PROJECT_ID>/post/qc` (not delivered: `deliver.sh` excludes it); needs the Picard files in `out/<PROJECT_ID>/post/qc`. One sequencer technology: every file. NovaSeq X and NovaSeq 6000 pairs: the samples PDF only, each pair against its own technology. No background (target other than `idt_v2`, unknown sequencer): a WARNING, no report, exit 0; the delivery then has no QC PDF. Fatal, so `doPost.sh` fails and the project cannot be delivered: a sample with no fastp files, a sample with lanes on two technologies, a pair whose tumor and normal differ in technology, unknown-technology samples among known ones, or a missing Picard file. Removes its own earlier outputs first. See its header |
+| `qcWGSReportV1.R` | Genomes only: QC against fixed limits (no QC background for genomes), `Proj_<no>_qcWGSRpt_v1_{summary,samples}.pdf` and `_metrics.xlsx` in `post/qc`. Limits in `rsrc/qc_wgs_metrics.R`: wgsTriage's for the Picard metrics, the exome report's for Conpair, coverage floors 80x tumor and 30x normal (`--coverage=T,N`); each metric judged on its own. Reads the Map stage's Picard files, `<MapDir>/out/metrics/<SAMPLE>/<SAMPLE>.{wgs,asm,ism}.txt`, MapDir being the BAM path (run's BAM mapping file) before `/sbam/`, so a normal from another project is found there; `--metrics=DIR` names folders to look in first. Fatal, so `doPost.sh` fails: a sample not in the BAM mapping file or missing one of the three Picard files. Removes its own earlier outputs and the old `WGSStats_v1` files first. See its header |
 | `reportFacets01.R` | Copy number / Facets report |
 | `reportSV01.R` | Somatic SV report (WGS only) |
-| `getWGSStats.R` | WGS coverage stats (WGS only): xlsx and PDF in `post/qc` |
 | `reportAll.R` | Combined SV/SNV/CNV report (WGS only) |
+| `getWGSStats.R` | Old WGS coverage stats (xlsx and PDF in `post/qc`); replaced by `qcWGSReportV1.R`, no longer run by `doPost.sh` |
 | `reportGerm01.R` | Germline SNV report |
 | `reportGermSV01.R` | Germline SV report (WGS only) |
 | `reportTERT.R` | TERT mutations from the unfiltered MAFs (run by hand) |
@@ -95,7 +97,7 @@ link the PDF on GitHub at the run's release tag; `doPost.sh` copies
 both into `post/docs`); rerun it after editing any of the three `.md`
 files. Text that holds for both assays
 goes in `output.md`. The docs name the reports with their version
-numbers (SNV v4, FACETS v5, SV v8, All v2, `qcWESRpt_v1`, `WGSStats_v1`,
+numbers (SNV v4, FACETS v5, SV v8, All v2, `qcWESRpt_v1`, `qcWGSRpt_v1`,
 `facetsQCRpt_v1`), so update them when one of those versions changes.
 The email templates (`assets/delivery_email_WES.txt`,
 `delivery_email_WGS.txt`) are kept brief: they list folders, not files,
@@ -116,6 +118,10 @@ Shared R utilities in `scripts/rsrc/`:
   and per-pair pages. Its metric lists are in `metricInfo.tsv`,
   `keyMetrics.txt`, `fullMetrics.txt`, `scanMetrics.txt`,
   `anomalyExclude.txt`, `redundantMetrics.txt` and `discardMetrics.txt`
+- `qc_wgs_metrics.R` (metrics, fixed limits, Picard readers),
+  `qc_wgs_plots.R`, `qc_wgs_glossary.R` — the genome QC report
+  (`qcWGSReportV1.R`); it also uses the exome files' sex check, page
+  helpers and glossary layout
 - `facets_rules.R` — the only definition of the FACETS sample rule
   (`|dipLogR| < 0.5`) and focal rule (segment <= 1 Mb); run
   `test_facets_rules.R` after changing it

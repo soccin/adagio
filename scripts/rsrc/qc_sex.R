@@ -1,7 +1,8 @@
 #
 # qc_sex.R
 #
-# Sex check for qcWESReportV1.R, from Alfred's chromosome map: the reads on
+# Sex check for qcWESReportV1.R and qcWGSReportV1.R, from Alfred's
+# chromosome map: the reads on
 # ChrX and ChrY, observed/expected (a chromosome's share of the mapped
 # reads over its share of the genome). Needs qc_plots.R.
 #
@@ -16,6 +17,12 @@
 # normals 0.15-0.72, in male tumors 0.07-1.08; ChrX in male normals
 # 0.41-0.48, in female normals 0.77-0.92, in female tumors 0.51-0.98.
 # All 200 background pairs agree on ChrY.
+#
+# The same thresholds hold for WGS (qcWGSReportV1.R): in 161 samples of
+# 14 adagio WGS runs (2026-12-10), ChrY in female samples was
+# 0.018-0.029 with ChrX 0.95-1.05; male normals had ChrX 0.525-0.58 and
+# ChrY 0.59-1.19. Four normals were in between (ChrX 0.85-0.96, ChrY
+# 0.03-0.28) and are called unclear.
 #
 SEX_Y_PRESENT <- 0.05
 SEX_X_MALE_MAX <- 0.6
@@ -132,19 +139,27 @@ sex_plot <- function(bgXY, projXY, labelSamples, fillTypes) {
         theme(panel.grid.major.x = element_line(colour = "grey88", linewidth = 0.3))
 }
 
-sex_rules_text <- function() {
-    str_c(
+# background: FALSE for a plot with no QC background (the WGS report)
+sex_rules_text <- function(background = TRUE) {
+    lines <- c(
         "Sex call, from the normal:",
         glue("  male: ChrY >= {SEX_Y_PRESENT} and ChrX <= {SEX_X_MALE_MAX}"),
         glue("  female: ChrY < {SEX_Y_PRESENT} and ChrX >= {SEX_X_FEMALE_MIN}"),
         "  anything else: unclear (XXY, X0, two people's DNA)",
         "The tumor is checked against its normal on ChrY",
         "only: tumor ChrX changes with copy number.",
-        "",
-        "Grey: the QC background. Dashed line: ChrY",
-        glue("= {SEX_Y_PRESENT}. A male tumor without ChrY is loss of Y"),
-        "or a swap; the Conpair concordance tells which.",
-        "Reported: meta/*_metadata_samples.csv.",
-        sep = "\n"
+        ""
     )
+    if (background) {
+        lines <- c(lines,
+                   "Grey: the QC background. Dashed line: ChrY",
+                   glue("= {SEX_Y_PRESENT}. A male tumor without ChrY is loss of Y"),
+                   "or a swap; the Conpair concordance tells which.")
+    } else {
+        lines <- c(lines,
+                   glue("Dashed line: ChrY = {SEX_Y_PRESENT}. A male tumor without"),
+                   "ChrY is loss of Y or a swap; the Conpair",
+                   "concordance tells which.")
+    }
+    str_c(c(lines, "Reported: meta/*_metadata_samples.csv."), collapse = "\n")
 }
