@@ -10,7 +10,8 @@
 #   wgs_pages       summary panels, one per metric, four to a portrait
 #                   page: the samples as circles over a row per type,
 #                   rings on flagged samples, the limits as short
-#                   vertical lines, the limits in the panel title
+#                   vertical lines, the WARN and FAIL ranges of each row
+#                   shaded, the limits in the panel title
 #   wgs_panel       one such panel; with qc_panel's arguments, so
 #                   concordance_pages (qc_plots.R) can draw the Conpair
 #                   panels with it
@@ -70,13 +71,52 @@ wgs_panel_axis <- function(axis, values) {
 }
 
 #
+# Shading of the WARN and FAIL ranges of a summary panel: the level
+# colors, with SHADE_ALPHA, which over white give a very light yellow
+# (#FCF3E2) and red (#F6E4E2). Transparent, so the row lines show
+# through; drawn first, so the points, rings and limit lines are on top.
+#
+SHADE_COLORS <- c(WARN = "#EBAF3E", FAIL = "#C34B3E")
+SHADE_ALPHA <- 0.15
+
+#
+# The shaded ranges of a panel's rows. lims: Y (the row), SIDE (HIGH or
+# LOW), LEVEL and X (the limit on the panel's axis). FAIL: past the FAIL
+# limit to the panel edge. WARN: from the WARN limit to the FAIL limit,
+# or to the edge when there is none. xLow: the left edge, -Inf, or a
+# value far left of the axis on a log axis (where -Inf is NaN). Returns
+# Y, LEVEL, XMIN, XMAX.
+#
+shade_ranges <- function(lims, xLow = -Inf) {
+    byRow <- lims |>
+        group_by(Y, SIDE) |>
+        summarize(
+            WARN_X = first(X[LEVEL == "WARN"], default = NA_real_),
+            FAIL_X = first(X[LEVEL == "FAIL"], default = NA_real_),
+            .groups = "drop"
+        ) |>
+        mutate(HIGH = SIDE == "HIGH")
+    bind_rows(
+        byRow |>
+            filter(!is.na(FAIL_X)) |>
+            transmute(Y, LEVEL = "FAIL", XMIN = if_else(HIGH, FAIL_X, xLow), XMAX = if_else(HIGH, Inf, FAIL_X)),
+        byRow |>
+            filter(!is.na(WARN_X)) |>
+            transmute(Y, LEVEL = "WARN",
+                      XMIN = if_else(HIGH, WARN_X, coalesce(FAIL_X, xLow)),
+                      XMAX = if_else(HIGH, coalesce(FAIL_X, Inf), WARN_X))
+    )
+}
+
+#
 # One summary panel. info: the metric's row of WGS_METRICS with
 # LIMIT_TEXT; bg: not used (qc_panel's argument); proj: SAMPLE, LABEL,
-# TYPE, VALUE, LEVEL, IS_BAD, SEVERITY; lims: TYPE, LEVEL, LIMIT;
+# TYPE, VALUE, LEVEL, IS_BAD, SEVERITY; lims: TYPE, SIDE, LEVEL, LIMIT;
 # fillTypes: the types in the page legend. A row per type (normals and
-# tumors), or one row for a pair metric. Flagged samples get a ring and,
-# up to N_LABEL of them (FAIL first, then the farthest past the limit),
-# a label.
+# tumors), or one row for a pair metric; each row's WARN and FAIL ranges
+# are shaded (its own limits: the coverage floors differ by type).
+# Flagged samples get a ring and, up to N_LABEL of them (FAIL first,
+# then the farthest past the limit), a label.
 #
 wgs_panel <- function(info, bg, proj, lims, fillTypes) {
     metric <- info$METRIC
@@ -107,9 +147,18 @@ wgs_panel <- function(info, bg, proj, lims, fillTypes) {
     title <- if (is.na(info$LIMIT_TEXT)) info$LABEL else str_c(info$LABEL, ": ", info$LIMIT_TEXT)
 
     # A single-row panel has the height of two rows; its limit lines span
-    # most of it
+    # most of it, its shading all of it
     halfHeight <- if (len(rows) == 1) 0.85 else 0.4
+    halfBand <- if (len(rows) == 1) 1 else 0.5
+    logAxis <- suppressWarnings(is.infinite(ax$scale$transform(0)))
+    xLow <- if (logAxis) ax$lim[1] / 1000 else -Inf
+    shades <- shade_ranges(lims, xLow) |> mutate(YMIN = Y - halfBand, YMAX = Y + halfBand)
+    shadeLayers <- map(names(SHADE_COLORS), \(lv) {
+        geom_rect(data = shades |> filter(LEVEL == lv), aes(xmin = XMIN, xmax = XMAX, ymin = YMIN, ymax = YMAX),
+                  inherit.aes = FALSE, fill = SHADE_COLORS[[lv]], alpha = SHADE_ALPHA, show.legend = FALSE)
+    })
     ggplot(mapping = aes(x = X, y = Y)) +
+        shadeLayers +
         geom_segment(data = lims, aes(xend = X, y = Y - halfHeight, yend = Y + halfHeight),
                      colour = LIMIT_BASE_COLOR, linewidth = LIMIT_WIDTH) +
         geom_segment(data = lims, aes(xend = X, y = Y - halfHeight, yend = Y + halfHeight, colour = LINE),
