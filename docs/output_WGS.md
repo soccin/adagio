@@ -137,7 +137,7 @@ limit:
 - Mean coverage: WARN below 80x for a tumor and 30x for a normal; no
   FAIL.
 - Chimeric pairs and soft-clipped bases: WARN above 1%, FAIL above 5%.
-- Read length aligned (mean aligned read length over mean read length):
+- PCT read aligned (mean aligned read length over mean read length):
   WARN below 98%, FAIL below 95%.
 - Bases left out of the coverage because the two reads of a pair
   overlap: WARN above 10%; for any reason: WARN above 35%.

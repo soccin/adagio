@@ -29,7 +29,7 @@ wgs_metric_entries <- function(coverage) {
         "Soft-clipped bases",
         "Picard alignment summary: soft-clipped bases, as a percent of aligned bases. WARN above 1%, FAIL above 5%.",
         TRUE,
-        "Read length aligned",
+        "PCT read aligned",
         str_c("Picard alignment summary: the mean aligned read length over the mean read length (clipped bases ",
               "do not count as aligned). WARN below 98%, FAIL below 95%."),
         TRUE,
@@ -102,9 +102,27 @@ wgs_sex_entries <- function() {
         mutate(text = as.character(text))
 }
 
-# Keys of the summary glossary (no background box or grey dots)
+# A ring as the pair pages draw it: the exome report's key ring
+# (qc_glossary.R) at WGS_RING_SCALE of its thickness
+wgs_ring_key <- function(levels, x) {
+    key_points(21, 3.5, unname(LEVEL_COLORS[levels]), stroke = 1.2 * WGS_RING_SCALE, x = x)
+}
+
+# Shading as the summary panels draw it (SHADE_COLORS, qc_wgs_plots.R),
+# a block per level side by side
+wgs_shade_key <- function(levels) {
+    w <- 0.8 / len(levels)
+    grid::rectGrob(x = 0.1 + w * (seq_along(levels) - 0.5), width = w, height = 0.8,
+                   gp = grid::gpar(fill = scales::alpha(unname(SHADE_COLORS[levels]), SHADE_ALPHA), col = NA))
+}
+
+# Keys of the summary glossary (no background box, grey dots or rings)
 wgs_summary_glossary_keys <- function() {
-    summary_glossary_keys()[c("ringFail", "ringWarn", "rings", "circles", "label", "limits", "dashed")]
+    c(
+        list(shadeFail = wgs_shade_key("FAIL"), shadeWarn = wgs_shade_key("WARN"),
+             shades = wgs_shade_key(c("WARN", "FAIL"))),
+        summary_glossary_keys()[c("circles", "label", "limits", "dashed")]
+    )
 }
 
 #
@@ -122,8 +140,8 @@ wgs_summary_glossary_entries <- function(ctx) {
     bind_rows(
         tribble(
             ~section, ~term, ~text, ~key,
-            "Flags", "FAIL", "Past the metric's FAIL limit.", "ringFail",
-            "Flags", "WARN", "Past the WARN limit but not the FAIL limit.", "ringWarn",
+            "Flags", "FAIL", "Past the metric's FAIL limit.", "shadeFail",
+            "Flags", "WARN", "Past the WARN limit but not the FAIL limit.", "shadeWarn",
             "Flags", "Fixed limits",
             str_c("There is no QC background for genomes, so the samples are not compared with other projects: ",
                   "every flag comes from a fixed limit, in the panel titles and below. The Picard limits are ",
@@ -141,7 +159,10 @@ wgs_summary_glossary_entries <- function(ctx) {
             ~section, ~term, ~text, ~key,
             "Marks on the pages", "Circles",
             "Project samples: red tumor, blue normal, grey tumor/normal pair.", "circles",
-            "Marks on the pages", "Ring", "A flagged sample: dark yellow WARN, dark red FAIL.", "rings",
+            "Marks on the pages", "Shading",
+            str_c("The WARN (light yellow) and FAIL (light red) ranges of each row: a sample in them is flagged. ",
+                  "A coverage floor's range is on the row of its type."),
+            "shades",
             "Marks on the pages", "Label",
             glue("The name of a flagged sample, up to {N_LABEL} per panel, FAIL first, then the farthest past ",
                  "the limit. A pair is labeled with its tumor."),
@@ -173,7 +194,10 @@ wgs_summary_glossary_entries <- function(ctx) {
 # summaryName, xlsxName.
 #
 wgs_pair_glossary_keys <- function() {
-    pair_glossary_keys()[c("circles", "rings", "cells", "limits", "lines", "median")]
+    c(
+        list(rings = wgs_ring_key(c("WARN", "FAIL"), c(0.3, 0.7))),
+        pair_glossary_keys()[c("circles", "cells", "limits", "lines", "median")]
+    )
 }
 
 wgs_pair_glossary_subtitle <- function() {
@@ -197,7 +221,7 @@ wgs_pair_glossary_entries <- function(ctx) {
             str_c("A flagged value in the table: yellow WARN, red FAIL. A FACETS QC fail is shaded red too, ",
                   "though it is not a flag."),
             "cells",
-            "Marks", "Dotted line", "A limit, on the row of the type it applies to: dark yellow WARN, dark red FAIL.",
+            "Marks", "Limit line", "A limit, on the row of the type it applies to: dark yellow WARN, dark red FAIL.",
             "limits",
             "Marks", "Line", "This pair in the plots: red tumor above the zero line, blue normal below.", "lines",
             "Marks", "Vertical line", "The sample's median: Picard's median coverage, its median insert size.",

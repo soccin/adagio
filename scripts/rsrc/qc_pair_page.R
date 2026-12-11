@@ -92,6 +92,8 @@ VALUE_COLORS <- c(TN_COLORS, Pair = "grey25")
 # of the outer rows stay inside the block's border
 TYPE_OFFSET <- c(Tumor = 0.25, Normal = -0.25, Pair = 0)
 ROW_PAD <- 0.25
+# Width of the table's limit lines (box_block)
+LIMIT_TICK_WIDTH <- 0.4
 # Point and ring sizes: small enough that the circles of neighboring
 # rows and types do not touch (they are half a row apart)
 POINT_SIZE <- 1.25
@@ -275,10 +277,42 @@ place_rows <- function(df, rows) {
         mutate(Y = ROW_Y + TYPE_OFFSET[TYPE])
 }
 
+#
+# Striped rows (text_block and box_block, stripes = TRUE; the WGS pair
+# page): in a block of more than one row, the 1st, 3rd, ... rows from
+# the top get a STRIPE_FILL background across the text and the points.
+# n: the block's rows. Returns Y, the rows' places (ROW_Y). The lines
+# between rows are ROW_LINE, or STRIPE_LINE with stripes.
+#
+STRIPE_FILL <- "grey95"
+ROW_LINE <- "grey90"
+STRIPE_LINE <- "grey80"
+
+stripe_rows <- function(n) {
+    if (n < 2) return(tibble(Y = numeric()))
+    tibble(Y = n + 1 - seq(1, n, by = 2))
+}
+
+# The left edge of a band that runs to the panel's left side, on axis ax
+# (tx, scale, lim): -Inf, or on a log axis (where -Inf is NaN) a value
+# far left of the axis
+axis_left_edge <- function(ax) {
+    logAxis <- suppressWarnings(is.infinite(ax$scale$transform(0)))
+    if (logAxis) ax$lim[1] / 1000 else -Inf
+}
+
+stripe_layer <- function(n, xLow = -Inf) {
+    geom_rect(data = stripe_rows(n), aes(xmin = xLow, xmax = Inf, ymin = Y - 0.5, ymax = Y + 0.5),
+              inherit.aes = FALSE, fill = STRIPE_FILL, colour = NA)
+}
+
 # vals may carry the cell text (TEXT); else format_cell gives it.
 # textX: text positions as TEXT_X; cellW: width of a sample's shaded
-# cell (0-1 across the column)
-text_block <- function(rows, vals, title, textX = TEXT_X, cellW = 0.2) {
+# cell (0-1 across the column). sizeScale, here and in box_block,
+# table_header and mirror_plot: multiplies the text, point and line
+# sizes (the WGS pair page's are larger; 1 for the exome pages).
+# stripes, here and in box_block: shade every other row (stripe_rows)
+text_block <- function(rows, vals, title, textX = TEXT_X, cellW = 0.2, sizeScale = 1, stripes = FALSE) {
     rows <- block_rows(rows)
     n <- nrow(rows)
     hasText <- "TEXT" %in% names(vals)
@@ -290,25 +324,29 @@ text_block <- function(rows, vals, title, textX = TEXT_X, cellW = 0.2) {
             TEXT = if (hasText) TEXT else format_cell(METRIC, AXIS, VALUE)
         )
     ggplot() +
-        geom_hline(yintercept = seq_len(n - 1) + 0.5, colour = "grey90", linewidth = 0.3) +
+        (if (stripes) stripe_layer(n)) +
+        geom_hline(yintercept = seq_len(n - 1) + 0.5, colour = if (stripes) STRIPE_LINE else ROW_LINE,
+                   linewidth = 0.3) +
         geom_tile(data = cells |> filter(!is.na(LEVEL)), aes(x = X, y = ROW_Y, width = W, fill = LEVEL),
                   height = 0.86) +
         geom_text(data = rows, aes(x = textX[["LABEL"]], y = ROW_Y, label = LABEL), hjust = 0,
-                  size = TABLE_TEXT_SIZE) +
+                  size = TABLE_TEXT_SIZE * sizeScale) +
         geom_text(data = cells, aes(x = X, y = ROW_Y, label = TEXT, colour = draw_type(METRIC, TYPE)),
-                  size = TABLE_TEXT_SIZE) +
+                  size = TABLE_TEXT_SIZE * sizeScale) +
         scale_fill_manual(values = CELL_FILLS, guide = "none") +
         scale_colour_manual(values = VALUE_COLORS, guide = "none") +
         scale_x_continuous(limits = c(0, 1), expand = expansion(0)) +
         scale_y_continuous(limits = c(0.5 - ROW_PAD, n + 0.5 + ROW_PAD), expand = expansion(0)) +
         labs(title = title) +
-        theme_void(base_size = 8) +
-        theme(plot.title = element_text(size = 8.5, face = "bold", margin = margin(b = 2)))
+        theme_void(base_size = 8 * sizeScale) +
+        theme(plot.title = element_text(size = 8.5 * sizeScale, face = "bold", margin = margin(b = 2 * sizeScale)))
 }
 
 # axisFn: the axis (tx, scale, lim) for the values it must show; by
-# default the block's AXIS (pair_axis)
-box_block <- function(rows, boxes, vals, lims, axisFn = \(v) pair_axis(rows$AXIS[1], v)) {
+# default the block's AXIS (pair_axis). ringScale: multiplies the ring
+# stroke (the WGS report's rings are thinner)
+box_block <- function(rows, boxes, vals, lims, axisFn = \(v) pair_axis(rows$AXIS[1], v), sizeScale = 1,
+                      ringScale = 1, stripes = FALSE) {
     rows <- block_rows(rows)
     n <- nrow(rows)
     plotRows <- rows |> filter(!METRIC %in% TEXT_ROWS)
@@ -320,41 +358,53 @@ box_block <- function(rows, boxes, vals, lims, axisFn = \(v) pair_axis(rows$AXIS
     ax <- axisFn(c(boxes$WMIN, boxes$WMAX, vals$VALUE, lims$LIMIT))
     boxes <- boxes |> mutate(across(c(LOWER, MIDDLE, UPPER, WMIN, WMAX), ax$tx))
     vals <- vals |> mutate(X = ax$tx(VALUE))
-    lims <- lims |> mutate(X = ax$tx(LIMIT), LINE = LEVEL_COLORS[LEVEL])
+    # Limits are solid lines across their row's half: a tumor's from the
+    # row's middle up, a normal's from the middle down, a pair's the whole
+    # row, so a limit the two share is one line across the row. The top
+    # and bottom rows' lines run to the panel border.
+    lims <- lims |>
+        mutate(
+            X = ax$tx(LIMIT),
+            LINE = LEVEL_COLORS[LEVEL],
+            Y0 = if_else(TYPE == "Tumor", ROW_Y, if_else(ROW_Y == 1, -Inf, ROW_Y - 0.5)),
+            Y1 = if_else(TYPE == "Normal", ROW_Y, if_else(ROW_Y == n, Inf, ROW_Y + 0.5))
+        )
     flagged <- vals |>
         filter(!is.na(LEVEL)) |>
         mutate(RING = LEVEL_COLORS[LEVEL])
-    tick <- aes(x = X, xend = X, y = Y - 0.15, yend = Y + 0.15)
 
     ggplot(mapping = aes(x = X, y = Y)) +
-        geom_hline(yintercept = seq_len(n - 1) + 0.5, colour = "grey90", linewidth = 0.3) +
-        geom_segment(data = lims, tick, colour = LIMIT_BASE_COLOR, linewidth = 0.6) +
-        geom_segment(data = lims, aes(x = X, xend = X, y = Y - 0.15, yend = Y + 0.15, colour = LINE),
-                     linetype = "11", linewidth = 0.6) +
+        (if (stripes) stripe_layer(n, axis_left_edge(ax))) +
+        geom_hline(yintercept = seq_len(n - 1) + 0.5, colour = if (stripes) STRIPE_LINE else ROW_LINE,
+                   linewidth = 0.3) +
+        geom_segment(data = lims, aes(x = X, xend = X, y = Y0, yend = Y1, colour = LINE),
+                     linewidth = LIMIT_TICK_WIDTH * sizeScale) +
         geom_boxplot(data = boxes, box_aes(), stat = "identity", inherit.aes = FALSE, orientation = "y",
                      width = 0.28, alpha = 0.3, colour = "grey65", linewidth = 0.3) +
-        geom_point(data = vals, aes(fill = TYPE), shape = 21, colour = "black", stroke = 0.4, size = POINT_SIZE) +
-        geom_point(data = flagged, aes(colour = RING), shape = 21, fill = NA, size = RING_SIZE, stroke = RING_STROKE) +
+        geom_point(data = vals, aes(fill = TYPE), shape = 21, colour = "black", stroke = 0.4 * sizeScale,
+                   size = POINT_SIZE * sizeScale) +
+        geom_point(data = flagged, aes(colour = RING), shape = 21, fill = NA, size = RING_SIZE * sizeScale,
+                   stroke = RING_STROKE * sizeScale * ringScale) +
         scale_fill_manual(values = TYPE_COLORS, guide = "none") +
         scale_colour_identity() +
         scale_y_continuous(limits = c(0.5 - ROW_PAD, n + 0.5 + ROW_PAD), expand = expansion(0), breaks = NULL) +
         ax$scale +
         coord_cartesian(xlim = ax$lim) +
         labs(x = NULL, y = NULL) +
-        qc_theme(7, 8) +
+        qc_theme(7 * sizeScale, 8 * sizeScale) +
         theme(
             panel.grid.major.y = element_blank(),
-            axis.text.x = element_text(size = 6),
-            axis.ticks.length.x = unit(TABLE_TICK_PT, "pt"),
+            axis.text.x = element_text(size = 6 * sizeScale),
+            axis.ticks.length.x = unit(TABLE_TICK_PT * sizeScale, "pt"),
             plot.margin = margin(0, 4, 2, 2)
         )
 }
 
 # Column heads over the values; nothing over the boxes
-table_header <- function() {
+table_header <- function(sizeScale = 1) {
     heads <- tibble(X = TEXT_X[c("Tumor", "Normal")], LABEL = c("Tumor", "Normal"), TYPE = c("Tumor", "Normal"))
     text <- ggplot(heads, aes(X, 0.5, label = LABEL, colour = TYPE)) +
-        geom_text(size = 2.8, fontface = "bold") +
+        geom_text(size = 2.8 * sizeScale, fontface = "bold") +
         scale_colour_manual(values = VALUE_COLORS, guide = "none") +
         scale_x_continuous(limits = c(0, 1), expand = expansion(0)) +
         scale_y_continuous(limits = c(0, 1), expand = expansion(0)) +
@@ -682,7 +732,7 @@ upper_quantile <- function(df, x, count, q = 0.99) {
 # the background band of each type, the pair's lines, and a vertical
 # line at each sample's median (medians: TYPE, X, FRAC)
 #
-mirror_plot <- function(proj, band, medians, title, xlab, ylab, xmax) {
+mirror_plot <- function(proj, band, medians, title, xlab, ylab, xmax, sizeScale = 1) {
     side <- c(Tumor = 1, Normal = -1)
     proj <- proj |> mutate(Y = side[TYPE] * FRAC)
     band <- band |> mutate(YLO = side[TYPE] * LO, YHI = side[TYPE] * HI)
@@ -690,15 +740,16 @@ mirror_plot <- function(proj, band, medians, title, xlab, ylab, xmax) {
     ggplot() +
         geom_ribbon(data = band, aes(x = BIN, ymin = YLO, ymax = YHI, fill = TYPE), alpha = 0.22) +
         geom_hline(yintercept = 0, colour = "grey50", linewidth = 0.3) +
-        geom_segment(data = medians, aes(x = X, xend = X, y = 0, yend = Y, colour = TYPE), linewidth = 0.4) +
-        geom_line(data = proj, aes(x = BIN, y = Y, colour = TYPE), linewidth = 0.6) +
+        geom_segment(data = medians, aes(x = X, xend = X, y = 0, yend = Y, colour = TYPE),
+                     linewidth = 0.4 * sizeScale) +
+        geom_line(data = proj, aes(x = BIN, y = Y, colour = TYPE), linewidth = 0.6 * sizeScale) +
         scale_fill_manual(values = TN_COLORS, guide = "none") +
         scale_colour_manual(values = TN_COLORS, guide = "none") +
         scale_y_continuous(labels = \(y) scales::label_percent(drop0trailing = TRUE)(abs(y))) +
         scale_x_continuous(expand = expansion(mult = c(0, 0.01))) +
         coord_cartesian(xlim = c(0, xmax)) +
         labs(title = title, x = xlab, y = ylab) +
-        qc_theme(8, 9) +
+        qc_theme(8 * sizeScale, 9 * sizeScale) +
         theme(panel.grid.major.y = element_blank(), plot.margin = margin(4, 6, 4, 4))
 }
 

@@ -9,7 +9,7 @@
 #                        (--coverage), judged to 0.1x; no FAIL
 #   Chimeric pairs       WARN above 1%, FAIL above 5%
 #   Soft-clipped bases   WARN above 1%, FAIL above 5%
-#   Read length aligned  WARN below 98%, FAIL below 95%
+#   PCT read aligned     WARN below 98%, FAIL below 95%
 #   Read overlap         WARN above 10%
 #   Total excluded       WARN above 35%
 #   Insert size ratio    FAIL above 1.5 (tumor vs normal median)
@@ -28,7 +28,8 @@
 #   Proj_<no>_qcWGSRpt_v1_samples.pdf
 #       one landscape legal page per tumor/normal pair (rsrc/
 #       qc_wgs_plots.R): a table of the pair's metrics with their
-#       limits, and Picard's genome coverage and insert size histograms.
+#       limits, and Picard's genome coverage and insert size histograms
+#       with the table's copy number and mutation rows under them.
 #       Then a table of every flag of each pair, and a legend and
 #       glossary
 #   Proj_<no>_qcWGSRpt_v1_metrics.xlsx
@@ -452,11 +453,11 @@ circleText <- glue("Circles: the {nProj} samples of {projectId}: red tumor, blue
 subtitle <- str_c(
     circleText,
     "No QC background for genomes: each value is judged against fixed limits, given in the panel titles.",
-    glue("Rings: dark yellow WARN, dark red FAIL (labeled, up to {N_LABEL} per panel, FAIL first)."),
+    glue("Flagged samples: in the shading, labeled (up to {N_LABEL} per panel, FAIL first)."),
     sep = "\n"
 )
 caption <- str_c(
-    "Short vertical lines: the WARN (dark yellow) and FAIL (dark red) limits, a coverage floor on the row of its type.",
+    "Vertical lines: the WARN (dark yellow) and FAIL (dark red) limits, a coverage floor on the row of its type.",
     "Shading: the WARN (light yellow) and FAIL (light red) ranges of each row.",
     "Limits: wgsTriage's (the Map stage's QC) for the Picard metrics, the exome report's for Conpair.",
     sep = "\n"
@@ -494,8 +495,8 @@ concordPages <- concordance_pages(
     \(fillTypes) wgs_sex_plot(projXY, sexLabels, fillTypes),
     sexDisplay, sex_rules_text(background = FALSE),
     glue("{projNo} QC summary: concordance and sex"),
-    str_c(circleText, glue("Rings: dark yellow WARN, dark red FAIL (labeled): {fixed_limits_text()}."), sep = "\n"),
-    str_c("Short vertical lines: the WARN (dark yellow) and FAIL (dark red) limits; shading: their ranges.",
+    str_c(circleText, glue("Flagged samples: in the shading, labeled: {fixed_limits_text()}."), sep = "\n"),
+    str_c("Vertical lines: the WARN (dark yellow) and FAIL (dark red) limits; shading: their ranges.",
           "Sex table: N normal, T tumor; ChrX and ChrY reads, observed/expected (Alfred).", sep = "\n"),
     panelFn = wgs_panel
 )
