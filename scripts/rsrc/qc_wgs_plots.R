@@ -9,9 +9,10 @@
 #
 #   wgs_pages       summary panels, one per metric, four to a portrait
 #                   page: the samples as circles over a row per type,
-#                   rings on flagged samples, the limits as short
-#                   vertical lines, the WARN and FAIL ranges of each row
-#                   shaded, the limits in the panel title
+#                   the limits as vertical lines across each row, the
+#                   WARN and FAIL ranges of each row shaded (a sample in
+#                   them is flagged; no rings), the limits in the panel
+#                   title
 #   wgs_panel       one such panel; with qc_panel's arguments, so
 #                   concordance_pages (qc_plots.R) can draw the Conpair
 #                   panels with it
@@ -76,7 +77,7 @@ wgs_panel_axis <- function(axis, values) {
 # Shading of the WARN and FAIL ranges of a summary panel: the level
 # colors, with SHADE_ALPHA, which over white give a very light yellow
 # (#FCF3E2) and red (#F6E4E2). Transparent, so the row lines show
-# through; drawn first, so the points, rings and limit lines are on top.
+# through; drawn first, so the points and limit lines are on top.
 #
 SHADE_COLORS <- c(WARN = "#EBAF3E", FAIL = "#C34B3E")
 SHADE_ALPHA <- 0.15
@@ -115,11 +116,13 @@ shade_ranges <- function(lims, xLow = -Inf) {
 # TYPE, VALUE, LEVEL, IS_BAD, SEVERITY; lims: TYPE, SIDE, LEVEL, LIMIT;
 # fillTypes: the types in the page legend. A row per type (normals and
 # tumors), or one row for a pair metric; each row's WARN and FAIL ranges
-# are shaded (its own limits: the coverage floors differ by type).
-# Flagged samples get a ring and, up to N_LABEL of them (FAIL first,
-# then the farthest past the limit), a label. The rings are
-# WGS_RING_SCALE as thick as the exome report's, here and on the pair
-# pages.
+# are shaded (its own limits: the coverage floors differ by type), so
+# the flagged samples are the ones in the shading: no rings. Up to
+# N_LABEL flagged samples (FAIL first, then the farthest past the
+# limit) get a label.
+#
+# The rings of the pair pages are WGS_RING_SCALE as thick as the exome
+# report's.
 #
 WGS_RING_SCALE <- 1 / 3
 
@@ -143,33 +146,31 @@ wgs_panel <- function(info, bg, proj, lims, fillTypes) {
             Y = match(TYPE, rows) + runif(n(), -0.12, 0.12),
             TYPE = factor(TYPE, levels = fillTypes)
         )
-    flagged <- proj |>
+    labeled <- proj |>
         filter(IS_BAD) |>
-        mutate(RING = LEVEL_COLORS[LEVEL])
-    labeled <- flagged |>
         arrange(LEVEL != "FAIL", desc(SEVERITY)) |>
         head(N_LABEL)
     title <- if (is.na(info$LIMIT_TEXT)) info$LABEL else str_c(info$LABEL, ": ", info$LIMIT_TEXT)
 
-    # A single-row panel has the height of two rows; its limit lines span
-    # most of it, its shading all of it
-    halfHeight <- if (len(rows) == 1) 0.85 else 0.4
+    # Each row's band: a row of a two-row panel, or all of a single-row
+    # panel (it has the height of two rows). The shading and the limit
+    # lines span the whole band, so a limit the two rows share is one
+    # line from the top of the panel to the bottom (the exome panels'
+    # shorter lines stop inside the band, short of its shading)
     halfBand <- if (len(rows) == 1) 1 else 0.5
     shades <- shade_ranges(lims, axis_left_edge(ax)) |> mutate(YMIN = Y - halfBand, YMAX = Y + halfBand)
     shadeLayers <- map(names(SHADE_COLORS), \(lv) {
         geom_rect(data = shades |> filter(LEVEL == lv), aes(xmin = XMIN, xmax = XMAX, ymin = YMIN, ymax = YMAX),
                   inherit.aes = FALSE, fill = SHADE_COLORS[[lv]], alpha = SHADE_ALPHA, show.legend = FALSE)
     })
+    limitLine <- aes(xend = X, y = Y - halfBand, yend = Y + halfBand)
     ggplot(mapping = aes(x = X, y = Y)) +
         shadeLayers +
-        geom_segment(data = lims, aes(xend = X, y = Y - halfHeight, yend = Y + halfHeight),
-                     colour = LIMIT_BASE_COLOR, linewidth = LIMIT_WIDTH) +
-        geom_segment(data = lims, aes(xend = X, y = Y - halfHeight, yend = Y + halfHeight, colour = LINE),
+        geom_segment(data = lims, limitLine, colour = LIMIT_BASE_COLOR, linewidth = LIMIT_WIDTH) +
+        geom_segment(data = lims, aes(xend = X, y = Y - halfBand, yend = Y + halfBand, colour = LINE),
                      linetype = "11", linewidth = LIMIT_WIDTH) +
         geom_point(data = proj, aes(fill = TYPE), shape = 21, colour = "black", stroke = 0.5, size = 2.2,
                    show.legend = TRUE) +
-        geom_point(data = flagged, aes(colour = RING), shape = 21, fill = NA, size = 5,
-                   stroke = 1.6 * WGS_RING_SCALE) +
         geom_label_repel(
             data = labeled,
             aes(label = LABEL),

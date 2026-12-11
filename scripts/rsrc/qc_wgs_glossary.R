@@ -102,17 +102,25 @@ wgs_sex_entries <- function() {
         mutate(text = as.character(text))
 }
 
-# A ring as the pages draw it: the exome report's key ring (qc_glossary.R)
-# at WGS_RING_SCALE of its thickness
+# A ring as the pair pages draw it: the exome report's key ring
+# (qc_glossary.R) at WGS_RING_SCALE of its thickness
 wgs_ring_key <- function(levels, x) {
     key_points(21, 3.5, unname(LEVEL_COLORS[levels]), stroke = 1.2 * WGS_RING_SCALE, x = x)
 }
 
-# Keys of the summary glossary (no background box or grey dots)
+# Shading as the summary panels draw it (SHADE_COLORS, qc_wgs_plots.R),
+# a block per level side by side
+wgs_shade_key <- function(levels) {
+    w <- 0.8 / len(levels)
+    grid::rectGrob(x = 0.1 + w * (seq_along(levels) - 0.5), width = w, height = 0.8,
+                   gp = grid::gpar(fill = scales::alpha(unname(SHADE_COLORS[levels]), SHADE_ALPHA), col = NA))
+}
+
+# Keys of the summary glossary (no background box, grey dots or rings)
 wgs_summary_glossary_keys <- function() {
     c(
-        list(ringFail = wgs_ring_key("FAIL", 0.5), ringWarn = wgs_ring_key("WARN", 0.5),
-             rings = wgs_ring_key(c("WARN", "FAIL"), c(0.3, 0.7))),
+        list(shadeFail = wgs_shade_key("FAIL"), shadeWarn = wgs_shade_key("WARN"),
+             shades = wgs_shade_key(c("WARN", "FAIL"))),
         summary_glossary_keys()[c("circles", "label", "limits", "dashed")]
     )
 }
@@ -132,8 +140,8 @@ wgs_summary_glossary_entries <- function(ctx) {
     bind_rows(
         tribble(
             ~section, ~term, ~text, ~key,
-            "Flags", "FAIL", "Past the metric's FAIL limit.", "ringFail",
-            "Flags", "WARN", "Past the WARN limit but not the FAIL limit.", "ringWarn",
+            "Flags", "FAIL", "Past the metric's FAIL limit.", "shadeFail",
+            "Flags", "WARN", "Past the WARN limit but not the FAIL limit.", "shadeWarn",
             "Flags", "Fixed limits",
             str_c("There is no QC background for genomes, so the samples are not compared with other projects: ",
                   "every flag comes from a fixed limit, in the panel titles and below. The Picard limits are ",
@@ -151,7 +159,10 @@ wgs_summary_glossary_entries <- function(ctx) {
             ~section, ~term, ~text, ~key,
             "Marks on the pages", "Circles",
             "Project samples: red tumor, blue normal, grey tumor/normal pair.", "circles",
-            "Marks on the pages", "Ring", "A flagged sample: dark yellow WARN, dark red FAIL.", "rings",
+            "Marks on the pages", "Shading",
+            str_c("The WARN (light yellow) and FAIL (light red) ranges of each row: a sample in them is flagged. ",
+                  "A coverage floor's range is on the row of its type."),
+            "shades",
             "Marks on the pages", "Label",
             glue("The name of a flagged sample, up to {N_LABEL} per panel, FAIL first, then the farthest past ",
                  "the limit. A pair is labeled with its tumor."),
