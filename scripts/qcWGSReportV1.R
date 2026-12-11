@@ -457,6 +457,7 @@ subtitle <- str_c(
 )
 caption <- str_c(
     "Short vertical lines: the WARN (dark yellow) and FAIL (dark red) limits, a coverage floor on the row of its type.",
+    "Shading: the WARN (light yellow) and FAIL (light red) ranges of each row.",
     "Limits: wgsTriage's (the Map stage's QC) for the Picard metrics, the exome report's for Conpair.",
     sep = "\n"
 )
@@ -494,7 +495,7 @@ concordPages <- concordance_pages(
     sexDisplay, sex_rules_text(background = FALSE),
     glue("{projNo} QC summary: concordance and sex"),
     str_c(circleText, glue("Rings: dark yellow WARN, dark red FAIL (labeled): {fixed_limits_text()}."), sep = "\n"),
-    str_c("Short vertical lines: the WARN (dark yellow) and FAIL (dark red) limits.",
+    str_c("Short vertical lines: the WARN (dark yellow) and FAIL (dark red) limits; shading: their ranges.",
           "Sex table: N normal, T tumor; ChrX and ChrY reads, observed/expected (Alfred).", sep = "\n"),
     panelFn = wgs_panel
 )
