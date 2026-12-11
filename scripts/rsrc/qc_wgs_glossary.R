@@ -210,7 +210,7 @@ wgs_pair_glossary_entries <- function(ctx) {
             str_c("A flagged value in the table: yellow WARN, red FAIL. A FACETS QC fail is shaded red too, ",
                   "though it is not a flag."),
             "cells",
-            "Marks", "Dotted line", "A limit, on the row of the type it applies to: dark yellow WARN, dark red FAIL.",
+            "Marks", "Limit line", "A limit, on the row of the type it applies to: dark yellow WARN, dark red FAIL.",
             "limits",
             "Marks", "Line", "This pair in the plots: red tumor above the zero line, blue normal below.", "lines",
             "Marks", "Vertical line", "The sample's median: Picard's median coverage, its median insert size.",

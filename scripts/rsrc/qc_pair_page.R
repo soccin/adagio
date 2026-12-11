@@ -92,6 +92,8 @@ VALUE_COLORS <- c(TN_COLORS, Pair = "grey25")
 # of the outer rows stay inside the block's border
 TYPE_OFFSET <- c(Tumor = 0.25, Normal = -0.25, Pair = 0)
 ROW_PAD <- 0.25
+# Width of the table's limit lines (box_block)
+LIMIT_TICK_WIDTH <- 0.4
 # Point and ring sizes: small enough that the circles of neighboring
 # rows and types do not touch (they are half a row apart)
 POINT_SIZE <- 1.25
@@ -356,19 +358,27 @@ box_block <- function(rows, boxes, vals, lims, axisFn = \(v) pair_axis(rows$AXIS
     ax <- axisFn(c(boxes$WMIN, boxes$WMAX, vals$VALUE, lims$LIMIT))
     boxes <- boxes |> mutate(across(c(LOWER, MIDDLE, UPPER, WMIN, WMAX), ax$tx))
     vals <- vals |> mutate(X = ax$tx(VALUE))
-    lims <- lims |> mutate(X = ax$tx(LIMIT), LINE = LEVEL_COLORS[LEVEL])
+    # Limits are solid lines across their row's half: a tumor's from the
+    # row's middle up, a normal's from the middle down, a pair's the whole
+    # row, so a limit the two share is one line across the row. The top
+    # and bottom rows' lines run to the panel border.
+    lims <- lims |>
+        mutate(
+            X = ax$tx(LIMIT),
+            LINE = LEVEL_COLORS[LEVEL],
+            Y0 = if_else(TYPE == "Tumor", ROW_Y, if_else(ROW_Y == 1, -Inf, ROW_Y - 0.5)),
+            Y1 = if_else(TYPE == "Normal", ROW_Y, if_else(ROW_Y == n, Inf, ROW_Y + 0.5))
+        )
     flagged <- vals |>
         filter(!is.na(LEVEL)) |>
         mutate(RING = LEVEL_COLORS[LEVEL])
-    tick <- aes(x = X, xend = X, y = Y - 0.15, yend = Y + 0.15)
 
     ggplot(mapping = aes(x = X, y = Y)) +
         (if (stripes) stripe_layer(n, axis_left_edge(ax))) +
         geom_hline(yintercept = seq_len(n - 1) + 0.5, colour = if (stripes) STRIPE_LINE else ROW_LINE,
                    linewidth = 0.3) +
-        geom_segment(data = lims, tick, colour = LIMIT_BASE_COLOR, linewidth = 0.6 * sizeScale) +
-        geom_segment(data = lims, aes(x = X, xend = X, y = Y - 0.15, yend = Y + 0.15, colour = LINE),
-                     linetype = "11", linewidth = 0.6 * sizeScale) +
+        geom_segment(data = lims, aes(x = X, xend = X, y = Y0, yend = Y1, colour = LINE),
+                     linewidth = LIMIT_TICK_WIDTH * sizeScale) +
         geom_boxplot(data = boxes, box_aes(), stat = "identity", inherit.aes = FALSE, orientation = "y",
                      width = 0.28, alpha = 0.3, colour = "grey65", linewidth = 0.3) +
         geom_point(data = vals, aes(fill = TYPE), shape = 21, colour = "black", stroke = 0.4 * sizeScale,
