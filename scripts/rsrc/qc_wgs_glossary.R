@@ -29,7 +29,7 @@ wgs_metric_entries <- function(coverage) {
         "Soft-clipped bases",
         "Picard alignment summary: soft-clipped bases, as a percent of aligned bases. WARN above 1%, FAIL above 5%.",
         TRUE,
-        "Read length aligned",
+        "PCT read aligned",
         str_c("Picard alignment summary: the mean aligned read length over the mean read length (clipped bases ",
               "do not count as aligned). WARN below 98%, FAIL below 95%."),
         TRUE,

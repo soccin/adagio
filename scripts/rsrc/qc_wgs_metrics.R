@@ -55,7 +55,7 @@ WGS_METRICS <- tribble(
     "ASM_STRAND_BALANCE",             "Sample", "Strand balance",           "frac",   NA,
     "ASM_PCT_CHIMERAS",               "Sample", "Chimeric pairs",           "frac",   "reads",
     "ASM_PCT_SOFTCLIP",               "Sample", "Soft-clipped bases",       "frac",   "reads",
-    "ASM_PCT_READ_USED",              "Sample", "Read length aligned",      "frac",   "reads",
+    "ASM_PCT_READ_USED",              "Sample", "PCT read aligned",         "frac",   "reads",
     # Picard CollectInsertSizeMetrics (.ism.txt, FR pairs)
     "ISM_MEDIAN_INSERT_SIZE",         "Sample", "Median insert size",       "bp",     "bp",
     "ISM_MEAN_INSERT_SIZE",           "Sample", "Mean insert size",         "bp",     NA,

@@ -9,7 +9,7 @@
 #                        (--coverage), judged to 0.1x; no FAIL
 #   Chimeric pairs       WARN above 1%, FAIL above 5%
 #   Soft-clipped bases   WARN above 1%, FAIL above 5%
-#   Read length aligned  WARN below 98%, FAIL below 95%
+#   PCT read aligned     WARN below 98%, FAIL below 95%
 #   Read overlap         WARN above 10%
 #   Total excluded       WARN above 35%
 #   Insert size ratio    FAIL above 1.5 (tumor vs normal median)
