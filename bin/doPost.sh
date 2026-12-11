@@ -72,7 +72,7 @@ esac
 
 run_step Rscript $RDIR/scripts/report01.R $ASSAY
 
-# FACETS QC table; the QC PDF (qcRpt01.pdf) only for genomes
+# FACETS QC table (no QC PDF: the QC reports below make them)
 run_step Rscript $RDIR/scripts/qcReport01.R $ASSAY
 
 # Exome QC against the QC background (scripts/qcWESReportV1.R). It reads
@@ -84,7 +84,12 @@ if [ "$ASSAY" == "exome" ]; then
     run_step Rscript $RDIR/scripts/qcWESReportV1.R
 fi
 
+# Genome QC against fixed limits (scripts/qcWGSReportV1.R). It reads the
+# Picard files of the Map stage, found from the BAM paths of the run's
+# mapping file. A missing file stops this script: the project cannot be
+# delivered as it is.
 if [ "$ASSAY" == "genome" ]; then
+    run_step Rscript $RDIR/scripts/qcWGSReportV1.R
     run_step Rscript $RDIR/scripts/reportSV01.R
 fi
 
@@ -95,8 +100,6 @@ cp $(find out -name '*purity.CNCF.png') post/plots/facets
 run_step Rscript $RDIR/scripts/reportFacets01.R
 
 if [ "$ASSAY" == "genome" ]; then
-    run_step Rscript $RDIR/scripts/getWGSStats.R
-
     # Combined SV/SNV/CNV report, needs the SV calls so WGS only
     run_step Rscript $RDIR/scripts/reportAll.R
     cp $RDIR/docs/DESCRIPTION_ALL_REPORT.md post/reports
