@@ -30,9 +30,9 @@ pair.
 │   │   ├── Proj_<no>_All_Report01_v2.xlsx
 │   │   └── DESCRIPTION_ALL_REPORT.md
 │   ├── qc
-│   │   ├── Proj_<no>_qcRpt01.pdf
-│   │   ├── Proj_<no>_WGSStats_v1.xlsx
-│   │   ├── Proj_<no>_WGSStats_v1.pdf
+│   │   ├── Proj_<no>_qcWGSRpt_v1_summary.pdf
+│   │   ├── Proj_<no>_qcWGSRpt_v1_metrics.xlsx
+│   │   ├── Proj_<no>_qcWGSRpt_v1_samples.pdf
 │   │   └── Proj_<no>_facetsQCRpt_v1.xlsx
 │   ├── plots
 │   │   └── facets
@@ -104,8 +104,8 @@ pipeline. The `mapping` folder holds its QC:
 - `metrics/<sample>`: Picard CollectWgsMetrics (`<sample>.wgs.txt`:
   coverage), CollectAlignmentSummaryMetrics (`<sample>.asm.txt`) and
   CollectInsertSizeMetrics (`<sample>.ism.txt`, with a histogram in
-  `<sample>.ism.pdf`). The WGSStats report (below) summarizes the first
-  two.
+  `<sample>.ism.pdf`). The genome QC reports (below) are built from
+  them.
 - `reports`: per-sample QC from fastp, FastQC, MarkDuplicates, mosdepth
   and samtools.
 - `multiqc`: the MultiQC report of the alignment QC.
@@ -126,19 +126,44 @@ them, please contact us.
   changes combined by sample and by gene. `DESCRIPTION_ALL_REPORT.md`
   explains it.
 
-## QC Reports (`post/qc`)
+## Genome QC Reports (`post/qc/Proj_<no>_qcWGSRpt_v1_*`)
 
-- `Proj_<no>_qcRpt01.pdf`: Conpair tumor/normal concordance and
-  contamination for each pair. When a pair in the pairing file has no
-  Conpair output, a last page lists it.
-- `Proj_<no>_WGSStats_v1.xlsx` and `.pdf`: coverage and alignment
-  statistics for each sample, from Picard CollectWgsMetrics and
-  CollectAlignmentSummaryMetrics (see Mapping): mean coverage, percent
-  of the genome covered at 20x
-  and 60x, total reads, percent aligned, percent aligned in pairs, mean
-  read length, strand balance, percent chimeras and percent soft-clipped.
-  The PDF plots each statistic by sample, tumors and normals in
-  different colors.
+The QC metrics come from Picard (CollectWgsMetrics,
+CollectAlignmentSummaryMetrics and CollectInsertSizeMetrics, run when
+the reads were aligned; see Mapping), Conpair and Alfred. There is no QC
+background for genomes yet, so each value is judged against a fixed
+limit:
+
+- Mean coverage: WARN below 80x for a tumor and 30x for a normal; no
+  FAIL.
+- Chimeric pairs and soft-clipped bases: WARN above 1%, FAIL above 5%.
+- Read length aligned (mean aligned read length over mean read length):
+  WARN below 98%, FAIL below 95%.
+- Bases left out of the coverage because the two reads of a pair
+  overlap: WARN above 10%; for any reason: WARN above 35%.
+- Insert size ratio (the larger of the tumor's and the normal's median
+  insert size over the smaller): FAIL above 1.5.
+- Conpair contamination: WARN from 2%, FAIL from 5%; tumor/normal
+  concordance: FAIL below 95%.
+
+Each metric is judged on its own. The sex of each pair is called from
+the normal's ChrX and ChrY reads (Alfred), and checked against the tumor
+and the reported sex. Each PDF ends with a glossary of its terms and
+marks.
+
+- `Proj_<no>_qcWGSRpt_v1_summary.pdf`: the metrics with limits, a page
+  on tumor/normal concordance and sex, the metrics without limits
+  (total reads, duplicates, coverage evenness and others), and a table
+  of every FAIL and WARN. When a pair in the pairing file has no Conpair
+  output, a page lists it.
+- `Proj_<no>_qcWGSRpt_v1_metrics.xlsx`: every metric of every sample
+  (`Samples`) and pair (`Pairs`, with FACETS, TMB and SV counts), and
+  the table of every FAIL and WARN (`Flagged`), with unrounded values.
+- `Proj_<no>_qcWGSRpt_v1_samples.pdf`: one page per tumor/normal pair: a
+  table of the pair's QC metrics with their limits, including FACETS
+  copy number, contamination and concordance; and the genome coverage
+  and insert size distributions of the tumor and the normal. Then a
+  table of every flag of each pair.
 
 The FACETS QC report, also in `post/qc`, is described in the second
 part.
