@@ -292,6 +292,15 @@ read_alfred_sex <- function(file) {
 #
 PICARD_EXTS <- c("wgs", "asm", "ism")
 
+# What each Picard file is and what the report takes from it, for the
+# FATAL message when one is missing
+PICARD_FILE_INFO <- tribble(
+    ~EXT,  ~TOOL,                             ~USE,
+    "wgs", "CollectWgsMetrics",               "mean coverage and excluded bases",
+    "asm", "CollectAlignmentSummaryMetrics",  "chimeric pairs, soft clips and aligned read length",
+    "ism", "CollectInsertSizeMetrics",        "median insert size and the tumor/normal insert size ratio"
+)
+
 find_picard_files <- function(samples, mapping, metricsDirs = character()) {
     bams <- if ("BAM" %in% names(mapping)) mapping |> distinct(SAMPLE, .keep_all = TRUE) |> select(SAMPLE, BAM)
     tibble(SAMPLE = samples) |>

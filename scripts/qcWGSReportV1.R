@@ -56,7 +56,10 @@
 # failed.
 #   - FATAL, exit 1, the project cannot be delivered as it is: a sample
 #     missing from the BAM mapping file, or without one of its three
-#     Picard files. The message lists them.
+#     Picard files. The message has a block per missing kind of file,
+#     naming the Picard tool, what the report needs it for and each
+#     sample with the path looked for; the error line repeats each
+#     problem in one line.
 #   - A pair with no Conpair output: a WARNING (rsrc/check_pairs.R), a
 #     page in the summary and the MissingPairs sheet.
 #
@@ -164,10 +167,10 @@ if (len(stale) > 0) {
 # The project cannot be delivered as it is: print the problem, then
 # stop. Printed, not in the error: R cuts an error message at 1000
 # characters, and the list of missing files can be longer
-fatal_report <- function(lines) {
+fatal_report <- function(reasons, lines) {
     header <- glue("FATAL: {projectId} cannot be delivered as it is.")
-    message(str_c(c("", header, lines, ""), collapse = "\n"))
-    stop(header, call. = FALSE)
+    message(str_c(c("", header, "", lines), collapse = "\n"))
+    stop(str_c(c(header, reasons), collapse = "\n    "), call. = FALSE)
 }
 
 cmdLog <- read_lines(file.path(outDir, "runlog", "cmd.sh.log"))
@@ -207,20 +210,44 @@ missingPicard <- picardFiles |>
     filter(is.na(FILE), !SAMPLE %in% noMapping$SAMPLE) |>
     mutate(WHERE = if_else(is.na(MAP_DIR), "BAM path has no /sbam/ folder",
                            as.character(glue("{MAP_DIR}/out/metrics/{SAMPLE}/{SAMPLE}.{EXT}.txt"))))
-if (nrow(noMapping) > 0 || nrow(missingPicard) > 0) {
-    fatal_report(c(
-        if (nrow(noMapping) > 0) {
-            c(glue("Samples of the pairing not in the BAM mapping file {mappingFile}:"),
-              as.character(glue_data(noMapping, "  {SAMPLE} ({TYPE})")))
-        },
-        if (nrow(missingPicard) > 0) {
-            c("Samples without their Picard QC file of the Map stage (wgs: CollectWgsMetrics, asm: ",
-              "CollectAlignmentSummaryMetrics, ism: CollectInsertSizeMetrics):",
-              as.character(glue_data(missingPicard, "  {SAMPLE} {EXT}: {WHERE}")))
-        },
-        "Run the Map stage's Picard metrics for them, or give their folder with --metrics=DIR, then doPost.sh again."
-    ))
-}
+#
+# The message names each problem in a block of its own, and the error
+# line (the last line of doPost.sh's post_status.txt) repeats each
+# problem in one line, so it can be read even when the list of samples
+# is long
+#
+nSamples <- nrow(sampleTypes)
+missingByExt <- missingPicard |>
+    left_join(sampleTypes, by = "SAMPLE") |>
+    left_join(PICARD_FILE_INFO, by = "EXT") |>
+    mutate(EXT = fct(EXT, levels = PICARD_EXTS)) |>
+    arrange(EXT, SAMPLE) %>%
+    split(.$EXT, drop = TRUE)
+fatalReasons <- c(
+    if (nrow(noMapping) > 0) {
+        glue("{nrow(noMapping)} of {nSamples} samples are not in the BAM mapping file")
+    },
+    map_chr(missingByExt, \(m) glue("{nrow(m)} of {nSamples} samples have no Picard {m$TOOL[1]} ",
+                                    "file (.{m$EXT[1]}.txt) from the Map stage"))
+)
+fatalLines <- c(
+    if (nrow(noMapping) > 0) {
+        c(glue("MISSING FROM THE BAM MAPPING FILE: {nrow(noMapping)} of {nSamples} samples"),
+          glue("These samples are in the pairing file but not in {mappingFile},"),
+          "so their BAMs and Map stage folders are unknown:",
+          as.character(glue_data(noMapping, "    {SAMPLE} ({TYPE})")),
+          "")
+    },
+    map(missingByExt, \(m) c(
+        glue("MISSING PICARD FILES: .{m$EXT[1]}.txt (Picard {m$TOOL[1]}) for ",
+             "{nrow(m)} of {nSamples} samples"),
+        glue("The report needs these files for the {m$USE[1]}."),
+        "Not found:",
+        as.character(glue_data(m, "    {SAMPLE} ({TYPE}): {WHERE}")),
+        ""
+    )) |> list_c()
+)
+if (length(fatalReasons) > 0) fatal_report(fatalReasons, fatalLines)
 message(glue("Picard files: {n_distinct(picardFiles$SAMPLE)} samples, in ",
              "{str_c(unique(dirname(dirname(picardFiles$FILE))), collapse = ', ')}"))
 
