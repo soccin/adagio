@@ -44,7 +44,10 @@ To resume a run on IRIS:
    ```
 
 3. `cd` to the run folder and run the `nextflow run ... -resume` command
-   from `cmd.sh.log` (or from `.nextflow.log` in the run folder).
+   from `cmd.sh.log` (or from `.nextflow.log` in the run folder). If the
+   project has FACETS refits (`out/<PROJECT_ID>/runlog/facets_dipLogR.csv`
+   exists), add `--facetsDipLogR` with that file, or the refit pairs go
+   back to their default fits.
 
 A manual resume skips the steps the run script does after Nextflow: it
 does not copy the mapping and pairing files to `out/<PROJECT_ID>/runlog`,
@@ -53,6 +56,31 @@ run `nfTraceReport.R`, rewrite `cmd.sh.log`, run the pair check
 which writes `runlog/pair_check.txt`), or, for WES, submit the Picard
 QC jobs (`scripts/picardqc/doPicardQC.sh -w -p <PROJECT_ID>`, run from
 the project folder; `-w` waits for them).
+
+## WES: refit FACETS with a manual dipLogR
+
+To rerun FACETS for some pairs with a dipLogR set by hand, write a CSV
+with the header `SAMPLE,DIPLOGR` (SAMPLE is the tumor id) and, from the
+project folder:
+
+```
+sbatch <adagio>/bin/refitFacets.sh DIPLOGR.csv
+bin/doPost.sh   # after it finishes
+```
+
+It resumes the run in its scratch folder (the `WORKDIR:` of
+`cmd.sh.log`, which must still exist) with Tempo's `--facetsDipLogR`.
+Only the refit pairs' FACETS fit and what uses it rerun: FACETS QC, the
+MAF annotation, MultiQC and the cohort files. The snp-pileup, alignment
+and variant calls stay cached. Every manual dipLogR of the project is
+kept in `out/<PROJECT_ID>/runlog/facets_dipLogR.csv` and passed each
+time, so a later refit of other pairs keeps the earlier ones; a value
+for the same pair replaces the old one. The previous fits of the refit
+pairs are copied to `facets_refit/<DATE>/` first. The reports mark these
+pairs `manual_dipLogR` and always keep them (`scripts/rsrc/facets_rules.R`).
+
+Exomes only for now. A new run of the project from scratch does not
+apply the list.
 
 ## WES: Picard QC after the run
 

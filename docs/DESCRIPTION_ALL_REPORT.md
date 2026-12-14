@@ -24,7 +24,8 @@ is for seeing which samples and which genes carry the most events.
   (calls FACETS labels INDETERMINATE are not counted). Whole-arm and
   whole-chromosome changes are not counted
   here; they are in the FACETS report. Only autosomes are used. A sample
-  contributes CNV events if it passed FACETS QC or its baseline
+  contributes CNV events if FACETS was refit with a dipLogR set by an
+  analyst (`manual_dipLogR`), it passed FACETS QC, or its baseline
   log-ratio, `dipLogR`, is less than 0.5 from zero (`|dipLogR| < 0.5`).
   Other samples are left out of the CNV counts and show blank CNV cells.
 
