@@ -17,6 +17,18 @@ p.K2363*. Tempo's QC shows no contamination (Conpair 0.023% normal,
 0.015% tumor; concordance 99.8). Oncoanalyser reports both variants as
 drivers and a tumor-in-normal level of 0.35.
 
+## Finding F1: the normal sample holds tumor DNA
+
+- Oncoanalyser reports `TincLevel` 0.35 (`QCStatus` FAIL_TINC): the
+  normal's allele frequency is 0.35 of the tumor's over 3,741 variants.
+  That is about 20% tumor cells in the normal (0.35 x 60% purity).
+- The normal is matched granulocytes; the disease is T-PLL.
+- It is not contamination by another person (Conpair 0.023% and
+  0.015%). Conpair cannot see the patient's own tumor DNA in the
+  normal.
+- Consequence: true somatic variants have 1 to 3 alt reads in the
+  normal, so Mutect2 sets `artifact_in_normal` and they are dropped.
+
 ## Evidence
 
 Tempo runs on GRCh37, so the positions differ from Prism's.
