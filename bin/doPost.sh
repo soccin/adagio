@@ -121,6 +121,9 @@ GURL=$(git --git-dir=$RDIR/.git --work-tree=$RDIR config --get remote.origin.url
 
 cp out/*/runlog/cmd.sh.log post/pipeline_info
 
+# Pairs refit with a manual dipLogR (bin/refitFacets.sh), if any
+cp out/*/runlog/facets_dipLogR.csv post/pipeline_info 2>/dev/null || true
+
 cat <<-END_VERSION > $CMD_LOG
 DATE: $(date)
 SDIR: $RDIR
