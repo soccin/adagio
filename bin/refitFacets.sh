@@ -1,0 +1,229 @@
+#!/bin/bash
+#SBATCH -J Adagio-FacetsRefit
+#SBATCH -o SLM/adagioFacetsRefit.%j.out
+#SBATCH -c 4
+#SBATCH -t 2-00:00:00
+#SBATCH --partition cmobic_cpu
+#SBATCH --qos=priority
+
+#
+# Refit FACETS for some pairs of a finished WES run with a manual
+# dipLogR, by resuming the run's Nextflow session in its WORKDIR with
+# Tempo's --facetsDipLogR. Only the refit pairs' FACETS fit and what
+# depends on it rerun (FACETS QC, MAF annotation, MultiQC, cohort
+# files); alignment, variant calling and the snp-pileup stay cached.
+#
+# Run from the project folder (the one containing out/), then rerun
+# bin/doPost.sh:
+#
+#   sbatch $ADIR/bin/refitFacets.sh DIPLOGR.csv
+#
+# DIPLOGR.csv has the header SAMPLE,DIPLOGR; SAMPLE is the tumor id.
+#
+# Every manual dipLogR of the project is kept in
+# out/<PROJECT_ID>/runlog/facets_dipLogR.csv and the whole list is
+# passed to Tempo each time, so a later refit of other pairs keeps the
+# earlier ones. A manual resume of the run must pass that file too
+# (--facetsDipLogR), or the refit pairs go back to their default fits.
+#
+# The refit pairs' current FACETS folders (without the snp-pileup) are
+# copied to facets_refit/<DATE>/ in the project folder first.
+#
+
+OPWD=$PWD
+
+# See runTempoWESCohort.sh: an sbatch wrapper passes the script folder
+if [ -n "$SBATCH_SCRIPT_DIR" ]; then
+    SDIR="$SBATCH_SCRIPT_DIR"
+else
+    SDIR="$( cd "$( dirname "$0" )" && pwd )"
+fi
+
+ADIR=$(realpath $SDIR/..)
+export PATH=$ADIR/bin:$PATH
+
+set -ue
+
+if [ "$#" -ne 1 ]; then
+    echo
+    echo "usage: refitFacets.sh DIPLOGR.csv"
+    echo
+    echo "  DIPLOGR.csv  header SAMPLE,DIPLOGR; SAMPLE is the tumor id"
+    echo
+    echo "  Run from the project folder; then rerun bin/doPost.sh"
+    echo
+    exit 1
+fi
+
+NEW_CSV=$(realpath $1)
+
+if [ ! -e "$NEW_CSV" ]; then
+    echo -e "\nERROR: no file $1\n"
+    exit 1
+fi
+
+#
+# The run log of the project
+#
+CMD_LOGS=(out/*/runlog/cmd.sh.log)
+if [ "${#CMD_LOGS[@]}" -ne 1 ] || [ ! -e "${CMD_LOGS[0]}" ]; then
+    echo -e "\nERROR: need exactly one out/*/runlog/cmd.sh.log; run from the project folder\n"
+    exit 1
+fi
+CMD_LOG=$(realpath ${CMD_LOGS[0]})
+
+getLogField() {
+    grep -m1 "^$1: " $CMD_LOG | sed "s/^$1: //"
+}
+
+ASSAY_TYPE=$(getLogField ASSAY_TYPE)
+WORKDIR=$(getLogField WORKDIR)
+UUID=$(getLogField UUID)
+PROJECT_ID=$(getLogField PROJECT_ID)
+LOG_ADIR=$(getLogField ADIR)
+WORKFLOWS=$(getLogField WORKFLOWS)
+
+if [ "$ASSAY_TYPE" != "exome" ]; then
+    echo -e "\nERROR: ASSAY_TYPE is '$ASSAY_TYPE'; refitFacets.sh supports exome runs only\n"
+    exit 1
+fi
+
+if [ ! -d "$WORKDIR/.nextflow" ]; then
+    echo -e "\nERROR: the run's WORKDIR is gone: $WORKDIR"
+    echo -e "A refit needs it to resume the run. Rerun the project from scratch.\n"
+    exit 1
+fi
+
+# Outputs go to this project folder; this lets a copy of the project
+# folder be refit without touching the original
+ODIR=$(pwd -P)/out/${PROJECT_ID}
+
+#
+# The run's nextflow command (the first one in the log), split into
+# words. The logged command has no quoted arguments.
+#
+NF_LINE=$(grep -m1 "^nextflow run " $CMD_LOG)
+read -r -a NF_WORDS <<< "$NF_LINE"
+
+# Use this adagio (it has the refit code) and this project's out/; drop
+# an earlier --facetsDipLogR
+NF_ARGS=()
+PAIRING=""
+i=0
+while [ $i -lt ${#NF_WORDS[@]} ]; do
+    w=${NF_WORDS[$i]}
+    case $w in
+        --outDir)
+            i=$((i+1))
+            ;;
+        --facetsDipLogR)
+            i=$((i+1))
+            ;;
+        --pairing)
+            i=$((i+1))
+            PAIRING=${NF_WORDS[$i]}
+            NF_ARGS+=(--pairing "$PAIRING")
+            ;;
+        *)
+            NF_ARGS+=("${w/#$LOG_ADIR/$ADIR}")
+            ;;
+    esac
+    i=$((i+1))
+done
+
+if [ -z "$PAIRING" ] || [ ! -e "$PAIRING" ]; then
+    echo -e "\nERROR: cannot find the pairing file of the run: '$PAIRING'\n"
+    exit 1
+fi
+
+#
+# Check DIPLOGR.csv and merge it into the project's list. The new list
+# is written next to the current one and only replaces it once nextflow
+# succeeds.
+#
+DIPLOGR_CSV=$ODIR/runlog/facets_dipLogR.csv
+DIPLOGR_NEW=$ODIR/runlog/facets_dipLogR.csv.new
+
+REFIT_PAIRS=$(Rscript $ADIR/scripts/refitFacetsCSV.R $NEW_CSV $PAIRING $DIPLOGR_CSV $DIPLOGR_NEW)
+
+#
+# Keep the current fits of the refit pairs
+#
+DS=$(date +%Y%m%d_%H%M%S)
+ARCHIVE=$OPWD/facets_refit/$DS
+mkdir -p $ARCHIVE
+cp $NEW_CSV $ARCHIVE/
+if [ -e "$DIPLOGR_CSV" ]; then
+    cp $DIPLOGR_CSV $ARCHIVE/facets_dipLogR.before.csv
+fi
+for PAIR in $REFIT_PAIRS; do
+    FDIR=$ODIR/somatic/$PAIR/facets/$PAIR
+    if [ -d "$FDIR" ]; then
+        rsync -a --exclude="*.snp_pileup.gz" $FDIR/ $ARCHIVE/$PAIR/
+    fi
+done
+echo "Current fits of the refit pairs copied to $ARCHIVE"
+
+#
+# Resume the run in its WORKDIR, with the run script's environment
+#
+export NXF_SINGULARITY_CACHEDIR=/scratch/core001/bic/socci/opt/singularity/cachedir
+export TMPDIR=/scratch/core001/bic/socci/Adagio/$UUID
+export NXF_OPTS="-Xms1g -Xmx4g -Djava.io.tmpdir=$TMPDIR"
+unset SBATCH_QOS
+
+mkdir -p $TMPDIR
+pushd $WORKDIR
+
+LOG=${PROJECT_ID}_refitFacets_${DS}.log
+
+echo "${NF_ARGS[@]}" --outDir $ODIR --facetsDipLogR $DIPLOGR_NEW > $LOG
+
+# No pipefail: the pipeline's status is tee's, so set -e does not stop
+# here and PIPESTATUS has nextflow's
+"${NF_ARGS[@]}" \
+    --outDir $ODIR \
+    --facetsDipLogR $DIPLOGR_NEW \
+    2> ${LOG/.log/.err} \
+    | tee -a $LOG
+NF_EXIT=${PIPESTATUS[0]}
+
+popd
+
+if [ "$NF_EXIT" != "0" ]; then
+    echo -e "\nERROR: nextflow exited $NF_EXIT; see $WORKDIR/$LOG"
+    echo -e "The project's dipLogR list is unchanged; the new one is $DIPLOGR_NEW\n"
+    exit 1
+fi
+
+mv $DIPLOGR_NEW $DIPLOGR_CSV
+cp $DIPLOGR_CSV $ARCHIVE/facets_dipLogR.after.csv
+
+GTAG=$(git --git-dir=$ADIR/.git --work-tree=$ADIR describe --long --tags --dirty="-UNCOMMITED" --always)
+
+cat <<-END_REFIT >> $CMD_LOG
+
+FACETS refit: $DS
+  GTAG: $GTAG
+  Script: $0 $*
+  dipLogR list: $DIPLOGR_CSV
+  Refit pairs: $(echo $REFIT_PAIRS)
+  Previous fits: $ARCHIVE
+  Command: ${NF_ARGS[@]} --outDir $ODIR --facetsDipLogR $DIPLOGR_CSV
+END_REFIT
+
+RUN_REPORT=RUN_REPORT_$(date +%y%m%d)_refitFacets.md
+Rscript $ADIR/scripts/nfTraceReport.R | tee $RUN_REPORT
+TRACE_EXIT=${PIPESTATUS[0]}
+if [ "$TRACE_EXIT" != "0" ]; then
+    echo -e "\nWARNING: nfTraceReport.R failed (exit $TRACE_EXIT); $RUN_REPORT is incomplete\n"
+fi
+
+PAIR_CHECK=0
+Rscript $ADIR/scripts/checkPairOutputs.R $PAIRING $ODIR $WORKFLOWS || PAIR_CHECK=$?
+if [ "$PAIR_CHECK" != "0" ]; then
+    exit $PAIR_CHECK
+fi
+
+echo -e "\nFACETS refit done. Rerun bin/doPost.sh to update the reports.\n"
+exit 0

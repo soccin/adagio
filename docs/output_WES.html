@@ -49,13 +49,13 @@ tumor/normal pair.</p>
 <pre><code>&lt;delivery folder&gt;
 ├── post
 │   ├── reports
-│   │   ├── Proj_&lt;no&gt;_SNV_Report01_v4.xlsx
-│   │   └── Proj_&lt;no&gt;_facets_v5.xlsx
+│   │   ├── Proj_&lt;no&gt;_SNV_Report01_v5.xlsx
+│   │   └── Proj_&lt;no&gt;_facets_v6.xlsx
 │   ├── qc
 │   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_summary.pdf
 │   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_flagged.xlsx
 │   │   ├── Proj_&lt;no&gt;_qcWESRpt_v1_samples.pdf
-│   │   └── Proj_&lt;no&gt;_facetsQCRpt_v1.xlsx
+│   │   └── Proj_&lt;no&gt;_facetsQCRpt_v2.xlsx
 │   ├── plots
 │   │   └── facets
 │   │       ├── &lt;sample&gt;__&lt;normal&gt;_purity.CNCF.png
@@ -161,8 +161,8 @@ The mutation and copy number reports are in <code>post/reports</code>,
 the QC reports in <code>post/qc</code>, the FACETS plots and segment
 files in <code>post/plots/facets</code>, and this document in
 <code>post/docs</code>.</p>
-<h2 id="snv-report-postreportsproj_no_snv_report01_v4.xlsx">SNV Report
-(<code>post/reports/Proj_&lt;no&gt;_SNV_Report01_v4.xlsx</code>)</h2>
+<h2 id="snv-report-postreportsproj_no_snv_report01_v5.xlsx">SNV Report
+(<code>post/reports/Proj_&lt;no&gt;_SNV_Report01_v5.xlsx</code>)</h2>
 <p>Somatic mutations from Tempo’s filtered cohort MAF
 (<code>mut_somatic.maf</code>).</p>
 <p><strong>Sample Data.</strong> One row per tumor:</p>
@@ -177,11 +177,16 @@ Mb). Exome projects only.</li>
 <code>Fraction Genome Altered</code>: FACETS estimates.</li>
 <li><code>facets_qc</code>, <code>dipLogR</code>: FACETS QC flag and
 baseline log ratio.</li>
+<li><code>manual_dipLogR</code>: TRUE if FACETS was refit with a dipLogR
+set by an analyst after review of the default fit. The list of these
+pairs and their values is in
+<code>pipeline_info/facets_dipLogR.csv</code>.</li>
 <li><code>NonSyn Mutation Count</code>: mutations in the Mutations
 sheet, not counting the TERT promoter mutations added back (see below).
 Blank for a tumor with none.</li>
 </ul>
-<p>A sample passes the FACETS check if <code>facets_qc</code> is TRUE or
+<p>A sample passes the FACETS check if <code>manual_dipLogR</code> is
+TRUE, <code>facets_qc</code> is TRUE, or
 <code>|dipLogR| &lt; 0.5</code>. For samples that do not pass,
 <code>Facets Ploidy</code> and <code>Fraction Genome Altered</code> are
 left blank because the fit is not reliable. Purity is always shown.</p>
@@ -221,14 +226,15 @@ cohort on cBioPortal (2024-08-09) with a mutation in the gene.</li>
 pairing file has no mutation calls. Lists the tumor, the normal, the
 workflow and the missing file. Do not use the Sample Data values of a
 pair listed here.</p>
-<h2 id="facets-report-postreportsproj_no_facets_v5.xlsx">FACETS Report
-(<code>post/reports/Proj_&lt;no&gt;_facets_v5.xlsx</code>)</h2>
+<h2 id="facets-report-postreportsproj_no_facets_v6.xlsx">FACETS Report
+(<code>post/reports/Proj_&lt;no&gt;_facets_v6.xlsx</code>)</h2>
 <p>Copy number results from FACETS. Samples that do not pass the FACETS
 check (above) are left out of the <code>armLevel</code> and
 <code>geneLevelFocal</code> sheets and the <code>.seg</code> files.</p>
 <ul>
 <li><code>runInfo</code>: purity, ploidy, dipLogR and other fit results
-for every tumor.</li>
+for every tumor, with the <code>facets_qc</code> and
+<code>manual_dipLogR</code> flags.</li>
 <li><code>armLevel</code>: copy number state of each autosomal
 chromosome arm.</li>
 <li><code>geneLevelFocal</code>: autosomal genes on a focal gain or loss
@@ -236,20 +242,21 @@ chromosome arm.</li>
 and losses at the gene go the same direction, with the percentage of
 tumors with a loss, gain or copy-neutral LOH at the gene.</li>
 <li><code>facetsQC</code>: the FACETS QC metrics and flags for every
-tumor.</li>
+tumor, and <code>manual_dipLogR</code>.</li>
 <li><code>facetsParams</code>: the FACETS version and parameters.</li>
 <li><code>MissingPairs</code>: present only when a pair in the pairing
 file has no FACETS output; lists the pair and the missing file.</li>
 </ul>
-<h2 id="facets-qc-report-postqcproj_no_facetsqcrpt_v1.xlsx">FACETS QC
-Report (<code>post/qc/Proj_&lt;no&gt;_facetsQCRpt_v1.xlsx</code>)</h2>
+<h2 id="facets-qc-report-postqcproj_no_facetsqcrpt_v2.xlsx">FACETS QC
+Report (<code>post/qc/Proj_&lt;no&gt;_facetsQCRpt_v2.xlsx</code>)</h2>
 <p>One row per tumor: purity, ploidy, dipLogR, whole genome doubling,
 fraction of the genome altered, counts of amplifications and homozygous
 deletions, fraction of the genome homozygously deleted, number of
-segments, the overall <code>facets_qc</code> flag, and
-<code>FailedFilters</code>, the names of the QC checks the sample
-failed. A <code>MissingPairs</code> sheet is added when a pair in the
-pairing file has no FACETS output.</p>
+segments, the overall <code>facets_qc</code> flag,
+<code>manual_dipLogR</code> (TRUE if FACETS was refit with a dipLogR set
+by an analyst), and <code>FailedFilters</code>, the names of the QC
+checks the sample failed. A <code>MissingPairs</code> sheet is added
+when a pair in the pairing file has no FACETS output.</p>
 <h2 id="plots-and-segmentation-files-postplotsfacets">Plots and
 Segmentation Files (<code>post/plots/facets</code>)</h2>
 <ul>

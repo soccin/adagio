@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased (v3.3.0) - FACETS refit with a manual dipLogR
+
+### Added
+- `bin/refitFacets.sh DIPLOGR.csv` (WES): refit FACETS for some pairs
+  with a manual dipLogR (CSV `SAMPLE,DIPLOGR`, SAMPLE the tumor id) by
+  resuming the run in its `WORKDIR` with Tempo's new `--facetsDipLogR`.
+  Only the refit pairs' fit and what uses it rerun. Every manual dipLogR
+  of the project is kept in `out/<PID>/runlog/facets_dipLogR.csv`
+  (`scripts/refitFacetsCSV.R` checks and merges the CSV) and passed each
+  time. The previous fits are copied to `facets_refit/<DATE>/`; the
+  refit is appended to `cmd.sh.log`. Refuses genome runs and runs whose
+  `WORKDIR` is gone.
+- `DoFacetsRefit` resources in `conf/tempo-wes-iris.config`.
+- `doPost.sh` copies `facets_dipLogR.csv` to `post/pipeline_info`.
+
+### Changed
+- FACETS sample rule (`scripts/rsrc/facets_rules.R`): a pair refit with
+  a manual dipLogR always passes. `facets_sample_pass()` takes a third
+  argument, `manual_dipLogR`; `read_manual_diplogr()` reads the list.
+  The reports add a `manual_dipLogR` column, and their versions go up:
+  `*_SNV_Report01_v5.xlsx` (was v4), `*_facets_v6.xlsx` (was v5),
+  `*_facetsQCRpt_v2.xlsx` (was v1), `*_All_Report01_v3.xlsx` (was v2).
+- Tempo submodule: `feat/facets-diplogr-01` (see `CHANGELOG_TEMPO.md`).
+
 ## v3.2.4 [2026-11-29] - Cordelia Patch: Exome QC Report, Delivery Checks, Per-Assay Docs
 
 Patch release on the Cordelia line. 54 commits since v3.2.3. Tempo

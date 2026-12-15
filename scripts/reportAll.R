@@ -27,7 +27,7 @@
 #
 # Output: post/reports/Proj_<no>_All_Report01_<VERSION>.xlsx
 
-VERSION <- "v2"
+VERSION <- "v3"
 PROOT <- get_script_dir()
 source(file.path(PROOT, "rsrc/read_tempo_sv.R"))
 source(file.path(PROOT, "rsrc/add_sv_scores.R"))
@@ -258,7 +258,10 @@ facets_qc <- fs::dir_ls("out", recurse = TRUE, regexp = "\\.facets_qc\\.txt$") |
   map(\(f) read_tsv(f, col_types = cols(.default = "c"), show_col_types = FALSE, progress = FALSE)) |>
   bind_rows() |>
   quiet_type_convert() |>
-  mutate(cnv_included = facets_sample_pass(facets_qc, dipLogR)) |>
+  mutate(
+    manual_dipLogR = tumor_sample_id %in% read_manual_diplogr(),
+    cnv_included = facets_sample_pass(facets_qc, dipLogR, manual_dipLogR)
+  ) |>
   transmute(
     TUMOR_ID = str_remove(tumor_sample_id, "__.*"),
     facets_qc,
@@ -267,6 +270,7 @@ facets_qc <- fs::dir_ls("out", recurse = TRUE, regexp = "\\.facets_qc\\.txt$") |
     Ploidy = if_else(cnv_included, ploidy, NA),
     FGA = if_else(cnv_included, fga, NA),
     dipLogR,
+    manual_dipLogR,
     cnv_included
   )
 
@@ -276,7 +280,7 @@ cnv_samples <- facets_qc |>
 
 message(
   "CNV: ", length(cnv_samples), " of ", nrow(facets_qc), " FACETS samples pass ",
-  "(facets_qc or |dipLogR| < ", max_abs_diplogr, ")"
+  "(manual dipLogR, facets_qc or |dipLogR| < ", max_abs_diplogr, ")"
 )
 
 # One row per sample, gene and focal call. Dir follows the FACETS cn_state
@@ -420,7 +424,8 @@ col_desc <- tribble(
   "SampleSummary", "Ploidy", "FACETS ploidy. Blank when the sample fails the FACETS gate",
   "SampleSummary", "FGA", "Fraction of the genome altered (FACETS). Blank when the sample fails the FACETS gate",
   "SampleSummary", "dipLogR", "FACETS diploid log ratio",
-  "SampleSummary", "cnv_included", str_glue("TRUE when the sample passes the FACETS gate and contributes CNV events: facets_qc TRUE or |dipLogR| < {max_abs_diplogr}"),
+  "SampleSummary", "manual_dipLogR", "TRUE when FACETS was refit with a dipLogR set by an analyst (bin/refitFacets.sh)",
+  "SampleSummary", "cnv_included", str_glue("TRUE when the sample passes the FACETS gate and contributes CNV events: manual_dipLogR TRUE, facets_qc TRUE or |dipLogR| < {max_abs_diplogr}"),
   "GeneRanking", "Rank", "Rank by Tumors; ties share a rank",
   "GeneRanking", "Gene", "Gene symbol",
   "GeneRanking", "Tumors", "Tumors with an SV, SNV or CNV event in the gene, each tumor counted once",

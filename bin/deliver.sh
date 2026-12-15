@@ -183,7 +183,7 @@ fi
 
 # -r: skip the FACETS files: the per-pair facets/ folders, Tempo's
 # cohort cna_* files (SomaticAggregateFacets), post/plots/facets and
-# the *_facets_v5 and *_facetsQCRpt_v1 reports. Files that only carry
+# the *_facets_v6 and *_facetsQCRpt_v2 reports. Files that only carry
 # FACETS columns (MAFs, sample_data.txt, MultiQC, SNV and All reports)
 # are still delivered.
 FACETS_EXCLUDES=()

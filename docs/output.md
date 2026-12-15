@@ -11,7 +11,7 @@ number reports are in `post/reports`, the QC reports in `post/qc`, the
 FACETS plots and segment files in `post/plots/facets`, and this document
 in `post/docs`.
 
-## SNV Report (`post/reports/Proj_<no>_SNV_Report01_v4.xlsx`)
+## SNV Report (`post/reports/Proj_<no>_SNV_Report01_v5.xlsx`)
 
 Somatic mutations from Tempo's filtered cohort MAF (`mut_somatic.maf`).
 
@@ -25,12 +25,15 @@ Somatic mutations from Tempo's filtered cohort MAF (`mut_somatic.maf`).
 - `Facets Purity`, `Facets Ploidy`, `Fraction Genome Altered`: FACETS
   estimates.
 - `facets_qc`, `dipLogR`: FACETS QC flag and baseline log ratio.
+- `manual_dipLogR`: TRUE if FACETS was refit with a dipLogR set by an
+  analyst after review of the default fit. The list of these pairs and
+  their values is in `pipeline_info/facets_dipLogR.csv`.
 - `NonSyn Mutation Count`: mutations in the Mutations sheet, not counting
   the TERT promoter mutations added back (see below). Blank for a tumor
   with none.
 
-A sample passes the FACETS check if `facets_qc` is TRUE or
-`|dipLogR| < 0.5`. For samples that do not pass, `Facets Ploidy` and
+A sample passes the FACETS check if `manual_dipLogR` is TRUE,
+`facets_qc` is TRUE, or `|dipLogR| < 0.5`. For samples that do not pass, `Facets Ploidy` and
 `Fraction Genome Altered` are left blank because the fit is not
 reliable. Purity is always shown.
 
@@ -65,31 +68,33 @@ TERT promoter calls that Tempo filtered out. Columns:
 mutation calls. Lists the tumor, the normal, the workflow and the missing
 file. Do not use the Sample Data values of a pair listed here.
 
-## FACETS Report (`post/reports/Proj_<no>_facets_v5.xlsx`)
+## FACETS Report (`post/reports/Proj_<no>_facets_v6.xlsx`)
 
 Copy number results from FACETS. Samples that do not pass the FACETS
 check (above) are left out of the `armLevel` and `geneLevelFocal` sheets
 and the `.seg` files.
 
 - `runInfo`: purity, ploidy, dipLogR and other fit results for every
-  tumor.
+  tumor, with the `facets_qc` and `manual_dipLogR` flags.
 - `armLevel`: copy number state of each autosomal chromosome arm.
 - `geneLevelFocal`: autosomal genes on a focal gain or loss (segment 1 Mb
   or shorter) in at least one tumor, where all focal gains and losses at
   the gene go the same direction, with the percentage of tumors with a
   loss, gain or copy-neutral LOH at the gene.
-- `facetsQC`: the FACETS QC metrics and flags for every tumor.
+- `facetsQC`: the FACETS QC metrics and flags for every tumor, and
+  `manual_dipLogR`.
 - `facetsParams`: the FACETS version and parameters.
 - `MissingPairs`: present only when a pair in the pairing file has no
   FACETS output; lists the pair and the missing file.
 
-## FACETS QC Report (`post/qc/Proj_<no>_facetsQCRpt_v1.xlsx`)
+## FACETS QC Report (`post/qc/Proj_<no>_facetsQCRpt_v2.xlsx`)
 
 One row per tumor: purity, ploidy, dipLogR, whole genome doubling,
 fraction of the genome altered, counts of amplifications and homozygous
 deletions, fraction of the genome homozygously deleted, number of
-segments, the overall `facets_qc` flag, and `FailedFilters`, the names
-of the QC checks the sample failed. A `MissingPairs` sheet is added when
+segments, the overall `facets_qc` flag, `manual_dipLogR` (TRUE if FACETS
+was refit with a dipLogR set by an analyst), and `FailedFilters`, the
+names of the QC checks the sample failed. A `MissingPairs` sheet is added when
 a pair in the pairing file has no FACETS output.
 
 ## Plots and Segmentation Files (`post/plots/facets`)

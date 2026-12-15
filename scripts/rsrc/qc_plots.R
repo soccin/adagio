@@ -24,10 +24,11 @@ TYPE_COLORS <- c(TN_COLORS, Pair = "grey60")
 # tumor/normal pair) other than PAIR_COMPARE_METRICS describe the tumor
 # (FACETS, Tempo's purity, mutations and TMB, Manta's SV counts), so they
 # are drawn as tumor values, in the tumor's color. Only the metrics that
-# compare the two samples are drawn as pairs, in grey. The data keep
-# TYPE "Pair".
+# compare the two samples are drawn as pairs, in grey: concordance, and
+# the WGS report's tumor/normal insert size ratio. The data keep TYPE
+# "Pair".
 #
-PAIR_COMPARE_METRICS <- "CONPAIR_CONCORDANCE"
+PAIR_COMPARE_METRICS <- c("CONPAIR_CONCORDANCE", "PAIR_INSERT_RATIO")
 
 draw_type <- function(metric, type) {
     if_else(type == "Pair" & !metric %in% PAIR_COMPARE_METRICS, "Tumor", type)
@@ -387,14 +388,24 @@ qc_pages <- function(metrics, info, bgLong, projLong, limLong, title, subtitle, 
 
 #
 # Concordance and sex page: the Conpair panels (metrics), then the sex
-# plot beside the text of the sex rules, then the first maxRows rows of
-# the sex table (one row per pair). The rest of the table continues on
-# table pages.
+# plot beside the text of the sex rules, then the first rows of the sex
+# table (one row per pair). The rest of the table continues on table
+# pages. The Status column is wrapped at SEX_STATUS_WIDTH characters (a
+# long status runs off the portrait page), and the page holds
+# SEX_TABLE_LINES lines of rows (more run into the legend). panelFn
+# draws a panel, with qc_panel's arguments (the WGS report's has no
+# background boxes).
 #
+SEX_STATUS_WIDTH <- 38
+SEX_TABLE_LINES <- 6
+
 concordance_pages <- function(metrics, info, bgLong, projLong, limLong, sexPlotFn, sexTbl, sexText,
-                              title, subtitle, caption = NULL, maxRows = 8) {
+                              title, subtitle, caption = NULL, panelFn = qc_panel) {
+    sexTbl <- sexTbl |> mutate(Status = str_wrap(Status, SEX_STATUS_WIDTH))
+    rowLines <- str_count(sexTbl$Status, "\n") + 1
+    maxRows <- max(1, sum(cumsum(rowLines) <= SEX_TABLE_LINES))
     fillTypes <- c("Tumor", "Normal", "Pair")
-    panels <- map(metrics, \(m) qc_panel(
+    panels <- map(metrics, \(m) panelFn(
         info |> filter(METRIC == m),
         bgLong |> filter(METRIC == m),
         projLong |> filter(METRIC == m),

@@ -50,7 +50,10 @@ estimated with FACETS 0.5.14 (Shen 2016) through facets-suite 2.0.8, using
 SNP pileups from snp-pileup (htstools 0.1.1). FACETS was run twice per
 pair: a purity fit (cval 500 for WES, 5000 for WGS) and a high-sensitivity
 fit (cval 100 for WES, 1000 for WGS). A sample is used for copy number
-summaries if it passes FACETS QC or has `|dipLogR| < 0.5`.
+summaries if it passes FACETS QC or has `|dipLogR| < 0.5`. When review
+of a fit showed the wrong diploid baseline, FACETS was rerun for that
+pair with the dipLogR set by hand (the facets-suite `--dipLogR` option);
+these samples are always used.
 
 **Structural variants (WGS only).** SVs were called with Delly, Manta,
 SvABA and BRASS, merged, and annotated with iAnnotateSV.
@@ -74,10 +77,20 @@ it was more than 3 (Tukey 1977); quartiles of percentages were taken on
 a log-odds scale. Conpair contamination was flagged WARN from 2% and
 FAIL from 5%, and concordance FAIL below 95%.
 
-For genomes, coverage and alignment metrics came from Picard
-CollectWgsMetrics (mapping and base quality 20 or more, coverage cap
-1000x) and CollectAlignmentSummaryMetrics, run by SMap on the aligned
-reads.
+For genomes, coverage, alignment and insert size metrics came from
+Picard CollectWgsMetrics (mapping and base quality 20 or more, coverage
+cap 1000x), CollectAlignmentSummaryMetrics and CollectInsertSizeMetrics,
+run by SMap on the aligned reads. There is no QC background for genomes,
+so each metric was judged against a fixed limit. Mean coverage was
+flagged WARN below 80x in tumors and 30x in normals. Chimeric read pairs
+and soft-clipped bases were flagged WARN above 1% and FAIL above 5%; the
+mean aligned read length over the mean read length WARN below 98% and
+FAIL below 95%; bases left out of the coverage for read overlap WARN
+above 10%, and for any reason WARN above 35%. A pair whose tumor and
+normal median insert sizes differed by more than 1.5-fold was flagged
+FAIL. Conpair limits were as for exomes. For both assays, the sex of
+each pair was called from the normal's ChrX and ChrY read depth (Alfred)
+and checked against the tumor and the reported sex.
 
 **Reports.** Custom R scripts in adagio build the delivered reports. The
 SNV report keeps mutations that change the protein (a non-synonymous
