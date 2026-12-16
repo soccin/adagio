@@ -37,6 +37,19 @@ stopifnot(identical(
   sample_cases$expected
 ))
 
+# A manual dipLogR passes every case; FALSE or NA changes nothing
+stopifnot(identical(
+  facets_sample_pass(sample_cases$facets_qc, sample_cases$dipLogR, TRUE),
+  rep(TRUE, nrow(sample_cases))
+))
+stopifnot(identical(
+  facets_sample_pass(sample_cases$facets_qc, sample_cases$dipLogR, FALSE),
+  sample_cases$expected
+))
+stopifnot(identical(
+  facets_sample_pass(sample_cases$facets_qc, sample_cases$dipLogR, NA),
+  sample_cases$expected
+))
 # Focal rule
 # ==========
 

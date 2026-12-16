@@ -50,7 +50,10 @@ estimated with FACETS 0.5.14 (Shen 2016) through facets-suite 2.0.8, using
 SNP pileups from snp-pileup (htstools 0.1.1). FACETS was run twice per
 pair: a purity fit (cval 500 for WES, 5000 for WGS) and a high-sensitivity
 fit (cval 100 for WES, 1000 for WGS). A sample is used for copy number
-summaries if it passes FACETS QC or has `|dipLogR| < 0.5`.
+summaries if it passes FACETS QC or has `|dipLogR| < 0.5`. When review
+of a fit showed the wrong diploid baseline, FACETS was rerun for that
+pair with the dipLogR set by hand (the facets-suite `--dipLogR` option);
+these samples are always used.
 
 **Structural variants (WGS only).** SVs were called with Delly, Manta,
 SvABA and BRASS, merged, and annotated with iAnnotateSV.

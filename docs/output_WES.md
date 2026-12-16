@@ -23,13 +23,13 @@ pair.
 <delivery folder>
 ├── post
 │   ├── reports
-│   │   ├── Proj_<no>_SNV_Report01_v4.xlsx
-│   │   └── Proj_<no>_facets_v5.xlsx
+│   │   ├── Proj_<no>_SNV_Report01_v5.xlsx
+│   │   └── Proj_<no>_facets_v6.xlsx
 │   ├── qc
 │   │   ├── Proj_<no>_qcWESRpt_v1_summary.pdf
 │   │   ├── Proj_<no>_qcWESRpt_v1_flagged.xlsx
 │   │   ├── Proj_<no>_qcWESRpt_v1_samples.pdf
-│   │   └── Proj_<no>_facetsQCRpt_v1.xlsx
+│   │   └── Proj_<no>_facetsQCRpt_v2.xlsx
 │   ├── plots
 │   │   └── facets
 │   │       ├── <sample>__<normal>_purity.CNCF.png

@@ -28,13 +28,14 @@ facetsDat=map(facetsQCFiles,read_tsv,show_col_types = FALSE,progress=F,col_types
     bind_rows %>%
     quietly(type_convert)(.) %>% pluck("result") %>%
     select(tumor_sample_id,facets_qc,purity=purity_run_Purity,ploidy,fga,dipLogR) %>%
+    mutate(manual_dipLogR=tumor_sample_id %in% read_manual_diplogr()) %>%
     separate(tumor_sample_id,c("SampleID","NormalID"),sep="__")
 
 #
-# If the sample fails the FACETS sample rule (facets_qc or small |dipLogR|,
-# see rsrc/facets_rules.R) then set values to NA
+# If the sample fails the FACETS sample rule (manual dipLogR, facets_qc or
+# small |dipLogR|, see rsrc/facets_rules.R) then set values to NA
 #
-facetsFailed=!facets_sample_pass(facetsDat$facets_qc,facetsDat$dipLogR)
+facetsFailed=!facets_sample_pass(facetsDat$facets_qc,facetsDat$dipLogR,facetsDat$manual_dipLogR)
 # facetsDat$purity[facetsFailed]=NA
 facetsDat$ploidy[facetsFailed]=NA
 facetsDat$fga[facetsFailed]=NA
@@ -56,7 +57,7 @@ sampleData=read_tsv(sampleDataFile,show_col_types=FALSE,progress=F) %>%
     select(-matches("^SB|^HLA|^MSI")) %>%
     select(SampleID=Sample,NormalID,`Mutation Count`=Number_of_Mutations,TMB) %>%
     left_join(facetsDat,by = join_by(SampleID, NormalID)) %>%
-    select(-facets_qc,-dipLogR,facets_qc,dipLogR) %>%
+    select(-facets_qc,-dipLogR,-manual_dipLogR,facets_qc,dipLogR,manual_dipLogR) %>%
     rename(`Facets Purity`=purity,`Facets Ploidy`=ploidy,`Fraction Genome Altered`=fga)
 
 if(!(ASSAY=="WES" || ASSAY=="exome")) {
@@ -229,7 +230,7 @@ projNo <- fs::dir_ls("out") %>% grep("/metrics",.,invert=T,value=T) %>% basename
 if(!grepl("^Proj_",projNo)) {
   projNo=cc("Proj",projNo)
 }
-rFile=cc(projNo,"SNV_Report01","v4.xlsx")
+rFile=cc(projNo,"SNV_Report01","v5.xlsx")
 rDir="post/reports"
 fs::dir_create(rDir)
 

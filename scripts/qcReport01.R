@@ -3,7 +3,7 @@ suppressPackageStartupMessages({
 })
 
 # Usage: qcReport01.R <ASSAY> (from doPost.sh; not used). Makes the
-# FACETS QC table (post/qc/Proj_<no>_facetsQCRpt_v1.xlsx) and
+# FACETS QC table (post/qc/Proj_<no>_facetsQCRpt_v2.xlsx) and
 # facetsFailedSamples. The QC PDFs are qcWESReportV1.R's (exomes) and
 # qcWGSReportV1.R's (genomes): a qcRpt01.pdf left by an earlier run,
 # when this script made one for genomes, is removed so it is not
@@ -66,6 +66,7 @@ flags=df %>%
     ungroup
 dg=df %>%
     select(all_of(facetsQCCols)) %>%
+    mutate(manual_dipLogR=tumor_sample_id %in% read_manual_diplogr()) %>%
     left_join(flags,by = join_by(tumor_sample_id)) %>%
     mutate(tumor_sample_id=gsub("__.*","",tumor_sample_id))
 
@@ -73,15 +74,16 @@ dg=dg %>%
     arrange(facets_qc,desc(purity))
 
 #
-# Samples that fail the FACETS sample rule (facets_qc or small |dipLogR|,
-# see rsrc/facets_rules.R), the same rule the other reports use
+# Samples that fail the FACETS sample rule (manual dipLogR, facets_qc or
+# small |dipLogR|, see rsrc/facets_rules.R), the same rule the other
+# reports use
 #
 dg %>%
-    filter(!facets_sample_pass(facets_qc,dipLogR)) %>%
+    filter(!facets_sample_pass(facets_qc,dipLogR,manual_dipLogR)) %>%
     pull(tumor_sample_id) %>%
     write("facetsFailedSamples")
 
-rFile=cc(projNo,"facetsQCRpt_v1.xlsx")
+rFile=cc(projNo,"facetsQCRpt_v2.xlsx")
 source(file.path(SDIR,"rsrc/xlsx_legacy.R"))
 
 #

@@ -40,7 +40,8 @@ consolidated segmentation and Excel reports. Run from the project directory
 
 Options:
   --keep-failed   Include samples that failed the sample filter. By default a
-                  sample is kept if it passed FACETS QC or has
+                  sample is kept if it was refit with a manual dipLogR
+                  (bin/refitFacets.sh), passed FACETS QC or has
                   |dipLogR| < {max_abs_diplogr} (set in rsrc/facets_rules.R);
                   other samples are dropped from the segmentation and CNA
                   tables. Output filenames are tagged NO_FILT when this is
@@ -48,7 +49,7 @@ Options:
   -h, --help      Print this message and exit.
 
 Outputs:
-  post/reports/Proj_<no>[_NO_FILT]_facets_v5.xlsx
+  post/reports/Proj_<no>[_NO_FILT]_facets_v6.xlsx
       Multi-sheet workbook: runInfo, armLevel, geneLevelFocal, facetsQC,
       facetsParams.
   post/plots/facets/Proj_<no>_{{Filtered,NO_FILT}}_facets_{{purity,hisens}}.seg
@@ -108,10 +109,10 @@ missing_pairs <- report_missing_pairs("facets")
 # Quality Control: Identify Failed Samples
 # =========================================
 # Read individual FACETS QC files from each sample directory to identify
-# samples that fail the sample filter. A sample passes if it passed FACETS QC,
-# or if it failed QC but |dipLogR| is below max_abs_diplogr
-# (facets_sample_pass in rsrc/facets_rules.R). Failing samples are excluded
-# from final outputs.
+# samples that fail the sample filter. A sample passes if it was refit with
+# a manual dipLogR, passed FACETS QC, or failed QC but |dipLogR| is below
+# max_abs_diplogr (facets_sample_pass in rsrc/facets_rules.R). Failing
+# samples are excluded from final outputs.
 
 # Find all QC files across sample directories
 facets_qc_files <- dir_ls(sample_dir, "\\.facets_qc\\.txt")
@@ -130,20 +131,24 @@ qc_data <- map(
   bind_rows() |>
   type_convert()
 
-# Remove paths that are not useful for users
+# Remove paths that are not useful for users; flag manual dipLogR fits
 qc_data <- qc_data |>
-  select(-path, -purity_run_prefix, -hisens_run_prefix)
+  select(-path, -purity_run_prefix, -hisens_run_prefix) |>
+  mutate(manual_dipLogR = tumor_sample_id %in% read_manual_diplogr()) |>
+  relocate(manual_dipLogR, .after = tumor_sample_id)
 
-# Extract samples that fail the filter: facets_qc || |dipLogR| < max_abs_diplogr
+# Extract samples that fail the filter:
+#   manual_dipLogR || facets_qc || |dipLogR| < max_abs_diplogr
 # A missing dipLogR does not rescue a sample that failed QC
 failed_samples <- qc_data |>
-  filter(!facets_sample_pass(facets_qc, dipLogR)) |>
+  filter(!facets_sample_pass(facets_qc, dipLogR, manual_dipLogR)) |>
   pull(tumor_sample_id)
 
 message(
   "Found ", length(failed_samples), " samples that failed FACETS QC with ",
-  "|dipLogR| >= ", max_abs_diplogr
+  "|dipLogR| >= ", max_abs_diplogr, " and no manual dipLogR"
 )
+message("Manual dipLogR fits: ", sum(qc_data$manual_dipLogR))
 if (length(failed_samples) > 0) {
   message("Failed samples: ", str_c(failed_samples, collapse = ", "))
 }
@@ -237,14 +242,14 @@ facets_parameters <- run_info_raw |>
 
 # Prepare QC flags for joining
 facets_qc_flags <- qc_data |>
-  select(Sample = tumor_sample_id, facets_qc)
+  select(Sample = tumor_sample_id, facets_qc, manual_dipLogR)
 
 # Clean run info and add QC flags
 run_info <- run_info_raw |>
   select(-all_of(param_cols)) |>
   mutate(Sample = str_remove(Sample, "_purity$")) |>
   left_join(facets_qc_flags, by = "Sample") |>
-  select(Sample, facets_qc, everything())
+  select(Sample, facets_qc, manual_dipLogR, everything())
 
 # Arm-level copy number alterations (broad chromosomal changes)
 arm_level_files <- fs::dir_ls("out", recurse = 3,
@@ -370,7 +375,7 @@ gene_level_focal <- if (nrow(cna_gene_level) > 0) {
 # - geneLevelFocal: Genes on focal segments, with cohort CN-state stats
 
 excel_filename <- str_c(
-  file_prefix, if (keep_failed) "_NO_FILT" else "", "_facets_v5.xlsx"
+  file_prefix, if (keep_failed) "_NO_FILT" else "", "_facets_v6.xlsx"
 )
 
 source(file.path(script_dir, "rsrc", "xlsx_legacy.R"))

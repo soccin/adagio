@@ -31,17 +31,42 @@ lockBinding("max_focal_seg_length", environment())
 
 #' Does a sample pass the FACETS sample rule?
 #'
-#' A sample passes if facets_qc is TRUE or |dipLogR| is below
-#' max_abs_diplogr. A missing value never passes a sample: a missing
-#' dipLogR does not rescue a QC failure, and a missing facets_qc counts as
-#' a QC failure.
+#' A sample passes if it was refit with a manual dipLogR, or facets_qc is
+#' TRUE, or |dipLogR| is below max_abs_diplogr. A manual dipLogR was set
+#' by an analyst who reviewed the fit, so it overrides the QC flags. A
+#' missing value never passes a sample: a missing dipLogR does not rescue
+#' a QC failure, and a missing facets_qc counts as a QC failure.
 #'
 #' @param facets_qc Logical vector, the facets_qc column of *.facets_qc.txt
 #' @param dipLogR Numeric vector, the dipLogR column of the same file
+#' @param manual_dipLogR Logical vector, TRUE for a pair refit with a
+#'   manual dipLogR (see read_manual_diplogr)
 #' @return Logical vector, never NA
-facets_sample_pass <- function(facets_qc, dipLogR) {
-  dplyr::coalesce(facets_qc, FALSE) |
+facets_sample_pass <- function(facets_qc, dipLogR, manual_dipLogR = FALSE) {
+  dplyr::coalesce(manual_dipLogR, FALSE) |
+    dplyr::coalesce(facets_qc, FALSE) |
     dplyr::coalesce(abs(dipLogR) < max_abs_diplogr, FALSE)
+}
+
+#' Pairs refit with a manual dipLogR
+#'
+#' bin/refitFacets.sh keeps every manual dipLogR of the project in
+#' out/<PID>/runlog/facets_dipLogR.csv (TUMOR_ID,NORMAL_ID,DIPLOGR) and
+#' passes it to Tempo as --facetsDipLogR.
+#'
+#' @param out_dir The Tempo output folder of the project
+#' @return Character vector of tumor_sample_id values ("<T>__<N>");
+#'   empty if no pair has a manual dipLogR
+read_manual_diplogr <- function(out_dir = "out") {
+  csv_file <- fs::dir_ls(
+    out_dir, recurse = 2, regexp = "/runlog/facets_dipLogR\\.csv$"
+  )
+  if (length(csv_file) == 0) {
+    return(character(0))
+  }
+  readr::read_csv(csv_file, col_types = "ccc", show_col_types = FALSE) |>
+    dplyr::mutate(tumor_sample_id = stringr::str_c(TUMOR_ID, "__", NORMAL_ID)) |>
+    dplyr::pull(tumor_sample_id)
 }
 
 #' Is a copy number segment focal?

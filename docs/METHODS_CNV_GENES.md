@@ -3,7 +3,7 @@
 This document describes how the `geneLevelFocal` sheet of the FACETS copy
 number report is built, in enough detail to reproduce it.
 
-- Report: `post/reports/Proj_<project>[_NO_FILT]_facets_v5.xlsx`, sheet
+- Report: `post/reports/Proj_<project>[_NO_FILT]_facets_v6.xlsx`, sheet
   `geneLevelFocal`
 - Script: `scripts/reportFacets01.R`
 - Resource file: `scripts/rsrc/centromeres_<genome>.tsv`
@@ -106,8 +106,9 @@ as 23; `sample` is `<TUMOR>__<NORMAL>`.
 The cohort is all tumor samples that pass the report's sample filter.
 The filter is read from each sample's `*.facets_qc.txt`, written by
 Tempo's `DoFacetsPreviewQC` process (facets-preview
-`generate_genomic_annotations()`): a sample passes if `facets_qc` is
-TRUE, or if `|dipLogR| < 0.5`. A missing `dipLogR` does not rescue a
+`generate_genomic_annotations()`): a sample passes if it was refit with
+a manual dipLogR (listed in `out/<PID>/runlog/facets_dipLogR.csv` by
+`bin/refitFacets.sh`), if `facets_qc` is TRUE, or if `|dipLogR| < 0.5`. A missing `dipLogR` does not rescue a
 sample with `facets_qc` FALSE. Samples that fail are removed from the
 gene-level data before any step below. `--keep-failed` disables the
 filter (output files are then tagged `NO_FILT`).

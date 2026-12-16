@@ -2,6 +2,25 @@
 
 This changelog documents all changes to the tempo submodule from commit `00eb724` to `a7ecd35a` (26 commits total).
 
+## adagio Unreleased (v3.3.0)
+
+Branch `feat/facets-diplogr-01` from `a7ecd35a`: refit FACETS with a
+manual dipLogR.
+
+- New param `facetsDipLogR` (default `false`): a CSV
+  `TUMOR_ID,NORMAL_ID,DIPLOGR` of pairs to refit.
+- New process `DoFacetsRefit` (`modules/process/Facets/DoFacetsRefit.nf`):
+  the fit half of `DoFacets` from its snp-pileup, with
+  `run-facets-wrapper.R --dipLogR`. Same outputs and publish paths.
+- `facets_wf.nf`: listed pairs go to `DoFacetsRefit`; each emitted
+  channel has the `DoFacets` fit for other pairs and the refit for
+  listed ones. The run stops if a listed pair is not in the run.
+- `DoFacets.nf`: a `saveAs` on the fit `publishDir` lines skips listed
+  pairs, so a cached `DoFacets` does not republish the default fit on
+  `-resume`. The script block is unchanged, so `DoFacets` stays cached.
+- `modules/function/facets_diplogr.nf`: reads and checks the CSV.
+- `conf/containers.config`: `DoFacetsRefit` container.
+
 ## adagio v3.2.4 (2026-11-29)
 
 No tempo change; still `a7ecd35a` on `devs-iris`. The CollectHsMetrics
