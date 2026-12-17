@@ -26,6 +26,11 @@
 # earlier ones. A manual resume of the run must pass that file too
 # (--facetsDipLogR), or the refit pairs go back to their default fits.
 #
+# If the run was started with --facets-unmatched, its list
+# (out/<PROJECT_ID>/runlog/facets_unmatched.csv) is passed again, so a
+# refit pair whose normal is from another person stays in FACETS
+# unmatched mode and the other pairs keep their cached fits.
+#
 # The refit pairs' current FACETS folders (without the snp-pileup) are
 # copied to facets_refit/<DATE>/ in the project folder first.
 #
@@ -106,7 +111,8 @@ NF_LINE=$(grep -m1 "^nextflow run " $CMD_LOG)
 read -r -a NF_WORDS <<< "$NF_LINE"
 
 # Use this adagio (it has the refit code) and this project's out/; drop
-# an earlier --facetsDipLogR
+# an earlier --facetsDipLogR, and the --facetsUnmatched of the run, which
+# is added again below from this project's out/
 NF_ARGS=()
 PAIRING=""
 i=0
@@ -117,6 +123,9 @@ while [ $i -lt ${#NF_WORDS[@]} ]; do
             i=$((i+1))
             ;;
         --facetsDipLogR)
+            i=$((i+1))
+            ;;
+        --facetsUnmatched)
             i=$((i+1))
             ;;
         --pairing)
@@ -145,6 +154,15 @@ DIPLOGR_CSV=$ODIR/runlog/facets_dipLogR.csv
 DIPLOGR_NEW=$ODIR/runlog/facets_dipLogR.csv.new
 
 REFIT_PAIRS=$(Rscript $ADIR/scripts/refitFacetsCSV.R $NEW_CSV $PAIRING $DIPLOGR_CSV $DIPLOGR_NEW)
+
+#
+# The run's list of pairs whose normal is from another person, if any
+#
+UNMATCHED_CSV=$ODIR/runlog/facets_unmatched.csv
+UNMATCHED_ARGS=()
+if [ -e "$UNMATCHED_CSV" ]; then
+    UNMATCHED_ARGS=(--facetsUnmatched $UNMATCHED_CSV)
+fi
 
 #
 # Keep the current fits of the refit pairs
@@ -177,13 +195,14 @@ pushd $WORKDIR
 
 LOG=${PROJECT_ID}_refitFacets_${DS}.log
 
-echo "${NF_ARGS[@]}" --outDir $ODIR --facetsDipLogR $DIPLOGR_NEW > $LOG
+echo "${NF_ARGS[@]}" --outDir $ODIR --facetsDipLogR $DIPLOGR_NEW ${UNMATCHED_ARGS[@]+"${UNMATCHED_ARGS[@]}"} > $LOG
 
 # No pipefail: the pipeline's status is tee's, so set -e does not stop
 # here and PIPESTATUS has nextflow's
 "${NF_ARGS[@]}" \
     --outDir $ODIR \
     --facetsDipLogR $DIPLOGR_NEW \
+    ${UNMATCHED_ARGS[@]+"${UNMATCHED_ARGS[@]}"} \
     2> ${LOG/.log/.err} \
     | tee -a $LOG
 NF_EXIT=${PIPESTATUS[0]}
@@ -209,7 +228,7 @@ FACETS refit: $DS
   dipLogR list: $DIPLOGR_CSV
   Refit pairs: $(echo $REFIT_PAIRS)
   Previous fits: $ARCHIVE
-  Command: ${NF_ARGS[@]} --outDir $ODIR --facetsDipLogR $DIPLOGR_CSV
+  Command: ${NF_ARGS[@]} --outDir $ODIR --facetsDipLogR $DIPLOGR_CSV ${UNMATCHED_ARGS[@]+"${UNMATCHED_ARGS[@]}"}
 END_REFIT
 
 RUN_REPORT=RUN_REPORT_$(date +%y%m%d)_refitFacets.md
