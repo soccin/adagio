@@ -83,15 +83,24 @@ before. Each pair is fit once, by `DoFacets`.
 - `doPost.sh` compares the list with Conpair
   (`scripts/checkFacetsNormals.R`) and prints a WARNING for a pair with
   concordance below 95% that is not listed, or a listed pair at 95% or
-  more. It never changes the list.
+  more. For a pair that is not listed, check the sample identity before
+  adding it to a list: a sample swap gives the same low concordance. A
+  pair that could not be checked (no concordance value, or a listed
+  pair with no Conpair file) also gets a WARNING. The script never
+  changes the list.
 - The option cannot be added to a finished run: start a new run. The
   list affects FACETS and what uses its fit (MAF annotation, cohort
-  files), not variant calling.
-- Check the fit of every listed pair. LOH regions are reliable; purity
-  and ploidy are less certain than for a matched pair, and FACETS can
-  choose between two solutions differently for small changes in the
-  input. To set the dipLogR of a listed pair, use `refitFacets.sh`
-  (next section); the pair stays in unmatched mode.
+  files, and the purity and ploidy that `lohhla` takes from it), not
+  variant calling.
+- An empty value (`--facets-unmatched=`) stops the script.
+- Check the fit of every listed pair. Which regions have LOH is the
+  most reliable result, except in a very pure tumor (purity above about
+  0.9), which loses part of its LOH SNPs, and in a tumor with no LOH,
+  where the purity can come out much too low. Purity and ploidy are
+  less certain than for a matched pair, and FACETS can choose between
+  two solutions differently for small changes in the input. To set the
+  dipLogR of a listed pair, use `refitFacets.sh` (next section); the
+  pair stays in unmatched mode.
 - A manual resume of such a run must keep the `--facetsUnmatched` of the
   logged command.
 
@@ -120,7 +129,15 @@ pairs are copied to `facets_refit/<DATE>/` first. The reports mark these
 pairs `manual_dipLogR` and always keep them (`scripts/rsrc/facets_rules.R`).
 If the run has a list of pairs with a normal from another person
 (`runlog/facets_unmatched.csv`), it is passed again, so such a pair is
-refit in unmatched mode.
+refit in unmatched mode. If the run was started with a list and that
+file is gone, the script stops, because the listed pairs would be refit
+in matched mode.
+
+A run started before the `--facets-unmatched` change (adagio v3.2.4 or
+older) is the exception to "only the refit pairs rerun": the `DoFacets`
+command changed, so its first refit reruns the snp-pileup and the fit of
+every pair. The pairs that are not refit get the same fit again; their
+fits are not copied to `facets_refit/`.
 
 Exomes only for now. A new run of the project from scratch does not
 apply the list.

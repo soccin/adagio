@@ -12,16 +12,28 @@
   `scripts/facetsUnmatchedCSV.R` checks the list against the pairing
   file before the run starts and writes
   `out/<PID>/runlog/facets_unmatched.csv`. `cmd.sh.log` has a new
-  `FACETS_UNMATCHED:` line.
-- `scripts/checkFacetsNormals.R`, run by `doPost.sh`: a WARNING for a
-  pair with Conpair concordance below 95% that is not in the list, or a
-  listed pair at 95% or more.
-- `doPost.sh` copies `facets_unmatched.csv` to `post/pipeline_info`.
+  `FACETS_UNMATCHED:` line. An empty value (`--facets-unmatched=`)
+  stops the script.
+- `scripts/checkFacetsNormals.R <ASSAY>`, run by `doPost.sh`: a WARNING
+  for a pair with Conpair concordance below 95% that is not in the list
+  (it says to check the sample identity first, and for genomes that
+  unmatched mode is not available), for a listed pair at 95% or more,
+  and for a pair that could not be checked (no concordance value, or a
+  listed pair with no Conpair file). The WARNING lines do not fail
+  `doPost.sh`; an R error in the script does.
+- `doPost.sh` copies `facets_unmatched.csv` to `post/pipeline_info`. It
+  first removes a copy of `facets_unmatched.csv` or `facets_dipLogR.csv`
+  left there by an earlier run of the project folder, so a run with no
+  list does not deliver an old one.
 - `refitFacets.sh` passes the run's `facets_unmatched.csv` again, so a
-  listed pair is refit with a manual dipLogR in unmatched mode.
+  listed pair is refit with a manual dipLogR in unmatched mode. It
+  stops if the run was started with a list and that file is gone.
 - `read_unmatched_normal()` in `scripts/rsrc/facets_rules.R`; the
   reports add an `unmatched_normal` column next to `manual_dipLogR`
-  (same report versions as below). The sample rule is unchanged.
+  (same report versions as below). The sample rule is unchanged. It and
+  `read_manual_diplogr()` share one reader, `read_facets_pair_list()`;
+  `test_facets_rules.R` tests both on the fixtures in
+  `scripts/rsrc/test_data/facets_rules`.
 - `bin/refitFacets.sh DIPLOGR.csv` (WES): refit FACETS for some pairs
   with a manual dipLogR (CSV `SAMPLE,DIPLOGR`, SAMPLE the tumor id) by
   resuming the run in its `WORKDIR` with Tempo's new `--facetsDipLogR`.
@@ -46,8 +58,11 @@
 - FACETS is now run through Tempo's copy of the facets-suite wrapper
   (`run-facets-wrapper-tempo.R`) for every pair. The output files of a
   matched pair are the same as before. For a listed pair the `.out`
-  files say `# unmatched = TRUE, het.thresh <value>`. A project started before this change reruns FACETS for all its pairs
-  once when it is next resumed (for example by `refitFacets.sh`).
+  files say `# unmatched = TRUE, het.thresh <value>`. A project started
+  before this change reruns the snp-pileup and the FACETS fit of all
+  its pairs once when it is next resumed (for example by
+  `refitFacets.sh`), with the same results; `refitFacets.sh` copies
+  only the refit pairs' earlier fits to `facets_refit/`.
 
 ## v3.2.4 [2026-11-29] - Cordelia Patch: Exome QC Report, Delivery Checks, Per-Assay Docs
 
