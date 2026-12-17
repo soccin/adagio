@@ -29,10 +29,18 @@
 # If the run was started with --facets-unmatched, its list
 # (out/<PROJECT_ID>/runlog/facets_unmatched.csv) is passed again, so a
 # refit pair whose normal is from another person stays in FACETS
-# unmatched mode and the other pairs keep their cached fits.
+# unmatched mode and the other pairs keep their cached fits. If the run
+# had a list and that file is gone, the script stops: without it the
+# listed pairs would be refit in matched mode.
 #
 # The refit pairs' current FACETS folders (without the snp-pileup) are
 # copied to facets_refit/<DATE>/ in the project folder first.
+#
+# Exception: a run started before the --facets-unmatched change (adagio
+# v3.2.4 or older) has no cached FACETS task that this adagio can reuse,
+# because the DoFacets command changed. Its first refit reruns the
+# snp-pileup and the fit of every pair. The pairs that are not refit get
+# the same fit again; their fits are not copied to facets_refit/.
 #
 
 OPWD=$PWD
@@ -115,6 +123,7 @@ read -r -a NF_WORDS <<< "$NF_LINE"
 # is added again below from this project's out/
 NF_ARGS=()
 PAIRING=""
+LOG_UNMATCHED=""
 i=0
 while [ $i -lt ${#NF_WORDS[@]} ]; do
     w=${NF_WORDS[$i]}
@@ -127,6 +136,7 @@ while [ $i -lt ${#NF_WORDS[@]} ]; do
             ;;
         --facetsUnmatched)
             i=$((i+1))
+            LOG_UNMATCHED=${NF_WORDS[$i]}
             ;;
         --pairing)
             i=$((i+1))
@@ -146,6 +156,22 @@ if [ -z "$PAIRING" ] || [ ! -e "$PAIRING" ]; then
 fi
 
 #
+# The run's list of pairs whose normal is from another person, if any.
+# A run that was started with a list must still have it: without the
+# file the listed pairs would be refit in matched mode.
+#
+UNMATCHED_CSV=$ODIR/runlog/facets_unmatched.csv
+UNMATCHED_ARGS=()
+if [ -e "$UNMATCHED_CSV" ]; then
+    UNMATCHED_ARGS=(--facetsUnmatched $UNMATCHED_CSV)
+elif [ -n "$LOG_UNMATCHED" ]; then
+    echo -e "\nERROR: the run was started with --facetsUnmatched $LOG_UNMATCHED"
+    echo -e "but $UNMATCHED_CSV does not exist."
+    echo -e "Without it the listed pairs would be refit in matched mode. Put the file back, then rerun.\n"
+    exit 1
+fi
+
+#
 # Check DIPLOGR.csv and merge it into the project's list. The new list
 # is written next to the current one and only replaces it once nextflow
 # succeeds.
@@ -154,15 +180,6 @@ DIPLOGR_CSV=$ODIR/runlog/facets_dipLogR.csv
 DIPLOGR_NEW=$ODIR/runlog/facets_dipLogR.csv.new
 
 REFIT_PAIRS=$(Rscript $ADIR/scripts/refitFacetsCSV.R $NEW_CSV $PAIRING $DIPLOGR_CSV $DIPLOGR_NEW)
-
-#
-# The run's list of pairs whose normal is from another person, if any
-#
-UNMATCHED_CSV=$ODIR/runlog/facets_unmatched.csv
-UNMATCHED_ARGS=()
-if [ -e "$UNMATCHED_CSV" ]; then
-    UNMATCHED_ARGS=(--facetsUnmatched $UNMATCHED_CSV)
-fi
 
 #
 # Keep the current fits of the refit pairs

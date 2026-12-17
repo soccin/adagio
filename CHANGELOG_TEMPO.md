@@ -35,7 +35,10 @@ unmatched mode for pairs whose normal is from another person.
   `create_metadata_file.py` (`MetaDataParser`) reads purity and ploidy
   from the `.out` file by line number. The image is not
   changed or rebuilt; the script is run inside it from the
-  `custom_scripts` folder.
+  `custom_scripts` folder. Every difference from the image's wrapper
+  has a comment that starts with `Tempo:`. The script has its own copy
+  of `facetsSuite::run_facets` (2.0.8) and stops if the installed
+  facetsSuite is another version.
 - `DoFacets.nf`, `DoFacetsRefit.nf`: the input tuple gains
   `val(hetThresh)` (`""` for a matched pair); both run
   `run-facets-wrapper-tempo.R`, with `--unmatched --het-thresh` when a
@@ -46,7 +49,9 @@ unmatched mode for pairs whose normal is from another person.
   and `DoFacetsRefit`. The run stops if a listed pair is not in the run.
 - `modules/function/facets_diplogr.nf`: `facetsUnmatchedMap()` reads and
   checks the CSV (threshold above 0 and below 0.5, not 0.25, which
-  facets replaces by 0.10); `facetsHetThresh()`.
+  facets replaces by 0.10); `facetsHetThresh()`. Its comments give the
+  CSV format, the het SNP rule (tumor depth of at least 50 included) and
+  how the threshold relates to tumor purity.
 
 ## adagio v3.2.4 (2026-11-29)
 

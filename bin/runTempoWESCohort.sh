@@ -111,6 +111,12 @@ while [[ $# -gt 0 ]]; do
             # (SAMPLE or SAMPLE,HET_THRESH) or "all". For these pairs
             # FACETS calls het SNPs from the tumor.
             FACETS_UNMATCHED="${1#*=}"
+            # An empty value (for example an unset shell variable) must
+            # not start a run with every pair in matched mode
+            if [ -z "$FACETS_UNMATCHED" ]; then
+                echo -e "\nERROR: --facets-unmatched needs a value: a CSV file or 'all'\n"
+                exit 1
+            fi
             shift
             ;;
         --anonymize)
