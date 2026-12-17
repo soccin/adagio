@@ -1,4 +1,4 @@
-# BIC Variant Pipeline (v3.2.4): Whole-Genome Results
+# BIC Variant Pipeline (v3.3.0): Whole-Genome Results
 
 ## Introduction
 
@@ -151,14 +151,16 @@ the normal's ChrX and ChrY reads (Alfred), and checked against the tumor
 and the reported sex. Each PDF ends with a glossary of its terms and
 marks.
 
-- `Proj_<no>_qcWGSRpt_v1_summary.pdf`: the metrics with limits, a page
-  on tumor/normal concordance and sex, the metrics without limits
-  (total reads, duplicates, coverage evenness and others), and a table
-  of every FAIL and WARN. When a pair in the pairing file has no Conpair
-  output, a page lists it.
+- `Proj_<no>_qcWGSRpt_v1_summary.pdf`: the metrics with limits (and the
+  median insert size, which has none), a page on tumor/normal
+  concordance and sex, the metrics without limits (total reads,
+  duplicates, coverage evenness and others), and a table of every FAIL
+  and WARN. When a pair in the pairing file has no Conpair output, a
+  page lists it.
 - `Proj_<no>_qcWGSRpt_v1_metrics.xlsx`: every metric of every sample
   (`Samples`) and pair (`Pairs`, with FACETS, TMB and SV counts), and
   the table of every FAIL and WARN (`Flagged`), with unrounded values.
+  A `MissingPairs` sheet lists any pair with no Conpair output.
 - `Proj_<no>_qcWGSRpt_v1_samples.pdf`: one page per tumor/normal pair: a
   table of the pair's QC metrics with their limits, including FACETS
   copy number, contamination and concordance; and the genome coverage

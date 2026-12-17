@@ -28,3 +28,21 @@ git clone https://github.com/soccin/tempo
 ```
 
 But if you cloned with `--recurse-submodules` then you do not need to clone it separately.
+
+## Singularity images
+
+`scripts/pullImages.sh` pulls every image Tempo can use into the image
+cache of the run scripts (`NXF_SINGULARITY_CACHEDIR`), so Nextflow does
+not pull an image inside the driver job, where a large image can take
+longer than `singularity.pullTimeout`. From the adagio folder:
+
+```
+scripts/pullImages.sh -n        # list each image as CACHED or MISSING
+sbatch scripts/pullImages.sh    # pull the missing ones
+```
+
+As with the run scripts, `sbatch` must be the `~/bin/sbatch` wrapper, or
+plain `sbatch --export=ALL,SBATCH_SCRIPT_DIR=<adagio>/scripts`, so the
+job finds the Tempo folder. Images already in the cache are skipped, so
+it can be rerun at any time, for example after the Tempo submodule
+changes. `-c DIR` uses another cache folder.

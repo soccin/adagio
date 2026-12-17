@@ -6,8 +6,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Adagio** is a somatic/germline variant calling pipeline wrapper around [Tempo](https://github.com/mskcc/tempo), a Nextflow DSL2 pipeline for tumor-normal WGS/WES analysis. It wraps Tempo with cluster-aware run scripts, custom R post-processing reports, and delivery tooling for MSK BIC.
 
-- Current version: **v3.2.4** (Cordelia)
-- Tempo submodule at `tempo/` (branch `devs`)
+- Current version: **v3.3.0** (Miranda). Cordelia was v3.0.0 to v3.2.4;
+  the new codename marks the change to Tempo's FACETS step
+- Tempo submodule at `tempo/` (branch `devs`, commit `bc157f0a`)
 - Runs on **IRIS** (SLURM) only — see [HPC clusters](#hpc-clusters) for the
   scheduling rules
 - **JUNO (LSF) was shut down for good on 2026-10-01.** Its code was removed
@@ -84,6 +85,7 @@ writes the Picard files.
 | `picardqc/doPicardQC.sh` | WES only; `runTempoWESCohort.sh` runs it with `-w` when nextflow exits 0, which waits for the array and checks that every sample has both outputs; if not, the run job exits 4 (the pair check's 3 takes precedence). By hand: `-p PROJECT_ID`, `-w` to wait. A SLURM array, one task per sample and tool, of Picard CollectHsMetrics with `COVERAGE_CAP 1000` (Tempo uses 200, which caps the median coverage, fold-80 and HS penalties) and CollectAlignmentSummaryMetrics (Tempo does not run it); writes `out/<PROJECT_ID>/post/qc/<SAMPLE>.hs_metrics.txt` and `<SAMPLE>.asm.txt`. See `scripts/picardqc/README.md` |
 | `qcdb/buildQCDb.R` | Builds the QC background database (`.rds`) from one or more finished runs (`--out=DIR1,DIR2`); reads HsMetrics and AlignmentSummaryMetrics from `out/<PROJECT_ID>/post/qc`, and the per-target GC table in `assets/qcdb/` (made by `qcdb/makeTargetGC.R`). The `.rds` files are not in git; `assets/qcdb/qcdb_index.tsv` lists them. See `scripts/qcdb/README.md` |
 | `qcgenes/buildQCGenes.R` | Builds the gene lists and gene-to-target maps for the missed-variant panel of the per-pair QC pages, from OncoKB, Hartwig, IntOGen and OncoTree. The outputs are not in git (OncoKB terms): they are in `/data1/core001/work/bic/socci/Resources/QCGenes/<version>`, and `QC_GENES_DIR` in `rsrc/qc_pair_data.R` names the version in use. See `scripts/qcgenes/README.md` |
+| `pullImages.sh` | SLURM job (`sbatch scripts/pullImages.sh`) that pulls every Singularity image Tempo can use (docker images in `tempo/conf/containers.config`, https SIF images in `tempo/modules`) into the run scripts' `NXF_SINGULARITY_CACHEDIR`, named as Nextflow names them, so Nextflow never pulls an image inside the driver job. Skips cached images; `-n` lists each image as CACHED or MISSING without pulling (no sbatch needed); `-c DIR` sets the cache. Temp space in `/localscratch/$USER/adagio_pull/$SLURM_JOB_ID`. Run it after a Tempo submodule update |
 
 `<SAMPLE>.hs_metrics.txt` exists twice in a run that has the rerun:
 Tempo's under `out/*/bams/` (cap 200) and the rerun under
