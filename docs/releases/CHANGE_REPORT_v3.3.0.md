@@ -341,8 +341,8 @@ it refuses to pull outside a SLURM job and exits 1 if a pull fails.
 
 ## 11. Found in the release review, open at release
 
-From the review of `v3.2.4..v3.3.0` on 2026-12-17. None is fixed in
-this release.
+From the review of `v3.2.4..v3.3.0` on 2026-12-17. One is fixed in
+this release (#32); the others are open.
 
 - **A genome pair page fails on a log axis with no positive value.** In
   the pair table, a block on a log axis whose values are all 0 or
@@ -375,16 +375,17 @@ this release.
   values in. `README.md` says a new run "does not apply the list".
   Workaround: run `clean.sh`, or remove `out/<PID>/runlog/facets_dipLogR.csv`,
   before a new run in the same folder.
-- **A refit that fails on every attempt is reported as done.** With
-  IRIS's `errorStrategy` (`ignore` after the last retry) Nextflow exits
-  0, so `refitFacets.sh` moves the new list into place; the old default
-  fit stays in `out/`, the pair check passes on it, and the reports
-  mark it `manual_dipLogR` and keep it. Tempo has already removed the
-  pair's default fit from its channels, so the pair has no final MAF in
-  this resume and its mutations drop out of the rerun cohort
-  `mut_somatic.maf`, which `report01.R` reads. Workaround: after a refit,
-  check that each refit pair's `*_purity.out` in `out/` is newer than
-  its copy in `facets_refit/<DATE>/` and has the manual dipLogR.
+- **Fixed (#32): a refit that fails on every attempt was reported as
+  done.** With IRIS's `errorStrategy` (`ignore` after the last retry)
+  Nextflow exits 0; the old default fit stayed in `out/` labeled
+  `manual_dipLogR`, and the pair's mutations dropped out of the rerun
+  cohort `mut_somatic.maf`. Now `refitFacets.sh` checks this run's trace
+  for a `DoFacetsRefit` task of each refit pair that ended `COMPLETED`
+  or `CACHED`. If one is missing, or Nextflow exits non-zero, it writes
+  `out/<PID>/runlog/refit_FAILED.txt`, keeps the old list, removes
+  `facets_dipLogR.csv.new` and exits 1, and `doPost.sh` fails while the
+  file exists, so the project cannot be delivered. A refit that
+  succeeds removes the file.
 - **A genome project whose BAMs were not made by our Map stage cannot
   pass `doPost.sh`** (#10 in a new form). `getWGSStats.R` no longer
   runs, but `qcWGSReportV1.R` stops when a sample has no Map-stage

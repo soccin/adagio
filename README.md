@@ -133,6 +133,13 @@ refit in unmatched mode. If the run was started with a list and that
 file is gone, the script stops, because the listed pairs would be refit
 in matched mode.
 
+If the refit fails for a pair (FACETS fails on every attempt; Nextflow
+still exits 0), the script exits 1 and writes
+`out/<PROJECT_ID>/runlog/refit_FAILED.txt`, because the cohort files may
+now lack that pair. `doPost.sh` fails while that file exists, so the
+project cannot be delivered. Fix or drop the pair in the CSV and rerun
+`refitFacets.sh`; a refit that succeeds removes the file.
+
 A run started before the `--facets-unmatched` change (adagio v3.2.4 or
 older) is the exception to "only the refit pairs rerun": the `DoFacets`
 command changed, so its first refit reruns the snp-pileup and the fit of
