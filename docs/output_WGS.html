@@ -28,8 +28,8 @@
 <header id="title-block-header">
 <h1 class="title">Whole-Genome Variant Output</h1>
 </header>
-<h1 id="bic-variant-pipeline-v3.2.4-whole-genome-results">BIC Variant
-Pipeline (v3.2.4): Whole-Genome Results</h1>
+<h1 id="bic-variant-pipeline-v3.3.0-whole-genome-results">BIC Variant
+Pipeline (v3.3.0): Whole-Genome Results</h1>
 <h2 id="introduction">Introduction</h2>
 <p>The <code>tempo</code> folder holds the output of the Tempo pipeline
 as it was produced. The <code>post</code> folder holds reports we build
@@ -184,14 +184,17 @@ and the reported sex. Each PDF ends with a glossary of its terms and
 marks.</p>
 <ul>
 <li><code>Proj_&lt;no&gt;_qcWGSRpt_v1_summary.pdf</code>: the metrics
-with limits, a page on tumor/normal concordance and sex, the metrics
-without limits (total reads, duplicates, coverage evenness and others),
-and a table of every FAIL and WARN. When a pair in the pairing file has
-no Conpair output, a page lists it.</li>
+with limits (and the median insert size, which has none), a page on
+tumor/normal concordance and sex, the metrics without limits (total
+reads, duplicates, coverage evenness and others), and a table of every
+FAIL and WARN. When a pair in the pairing file has no Conpair output, a
+page lists it.</li>
 <li><code>Proj_&lt;no&gt;_qcWGSRpt_v1_metrics.xlsx</code>: every metric
 of every sample (<code>Samples</code>) and pair (<code>Pairs</code>,
 with FACETS, TMB and SV counts), and the table of every FAIL and WARN
-(<code>Flagged</code>), with unrounded values.</li>
+(<code>Flagged</code>), with unrounded values. A
+<code>MissingPairs</code> sheet lists any pair with no Conpair
+output.</li>
 <li><code>Proj_&lt;no&gt;_qcWGSRpt_v1_samples.pdf</code>: one page per
 tumor/normal pair: a table of the pair’s QC metrics with their limits,
 including FACETS copy number, contamination and concordance; and the
