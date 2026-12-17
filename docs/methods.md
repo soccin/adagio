@@ -10,7 +10,7 @@ including the exact Tempo version used, is at
 [https://github.com/soccin/adagio/releases/tag/v3.2.4](https://github.com/soccin/adagio/releases/tag/v3.2.4).
 Tempo was run from commit `a7ecd35` of
 [https://github.com/soccin/tempo](https://github.com/soccin/tempo)
-(branch `devs-iris`), a fork of
+(branch `devs`), a fork of
 [https://github.com/mskcc/tempo](https://github.com/mskcc/tempo).
 Reads were aligned to the GRCh37 reference with decoy sequences
 (b37 + decoy).

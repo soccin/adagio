@@ -55,6 +55,8 @@
   `*_facetsQCRpt_v2.xlsx` (was v1), `*_All_Report01_v3.xlsx` (was v2).
 - Tempo submodule: `feat/facets-diplogr-01`, then
   `feat/facets-unmatched-01` (see `CHANGELOG_TEMPO.md`).
+- Tempo tracking branch in `.gitmodules` is now `devs`, which replaces
+  `devs-iris` and `devs/iris`.
 - FACETS is now run through Tempo's copy of the facets-suite wrapper
   (`run-facets-wrapper-tempo.R`) for every pair. The output files of a
   matched pair are the same as before. For a listed pair the `.out`

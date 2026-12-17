@@ -4,6 +4,13 @@ This changelog documents all changes to the tempo submodule from commit `00eb724
 
 ## adagio Unreleased (v3.3.0)
 
+The development branch is now `devs`. It has every commit of `devs-iris`
+and `devs/iris`, which were deleted from `soccin/tempo` on 2026-12-17,
+and the two feature branches below. `git submodule update --remote` in
+adagio v3.2.4 or older fails, because its `.gitmodules` names a deleted
+branch; a normal clone or `git submodule update --init` still works.
+A tempo clone made before this needs `git fetch --prune`.
+
 Branch `feat/facets-diplogr-01` from `a7ecd35a`: refit FACETS with a
 manual dipLogR.
 
