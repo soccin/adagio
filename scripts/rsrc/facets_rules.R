@@ -69,6 +69,29 @@ read_manual_diplogr <- function(out_dir = "out") {
     dplyr::pull(tumor_sample_id)
 }
 
+#' Pairs whose normal is from another person
+#'
+#' bin/runTempoWESCohort.sh (--facets-unmatched) writes them to
+#' out/<PID>/runlog/facets_unmatched.csv (TUMOR_ID,NORMAL_ID,HET_THRESH)
+#' and passes the file to Tempo as --facetsUnmatched. For these pairs
+#' FACETS called heterozygous SNPs from the tumor. This is a label for
+#' the reports; it is not part of the sample rule.
+#'
+#' @param out_dir The Tempo output folder of the project
+#' @return Character vector of tumor_sample_id values ("<T>__<N>");
+#'   empty if no pair is listed
+read_unmatched_normal <- function(out_dir = "out") {
+  csv_file <- fs::dir_ls(
+    out_dir, recurse = 2, regexp = "/runlog/facets_unmatched\\.csv$"
+  )
+  if (length(csv_file) == 0) {
+    return(character(0))
+  }
+  readr::read_csv(csv_file, col_types = "ccc", show_col_types = FALSE) |>
+    dplyr::mutate(tumor_sample_id = stringr::str_c(TUMOR_ID, "__", NORMAL_ID)) |>
+    dplyr::pull(tumor_sample_id)
+}
+
 #' Is a copy number segment focal?
 #'
 #' @param seg_length Segment length in bp (seg_end - seg_start), the

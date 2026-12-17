@@ -99,6 +99,10 @@ cp $(find out -name '*purity.CNCF.png') post/plots/facets
 
 run_step Rscript $RDIR/scripts/reportFacets01.R
 
+# The FACETS unmatched list against Conpair concordance: a WARNING for a
+# pair that is discordant and not listed, or listed and concordant
+run_step Rscript $RDIR/scripts/checkFacetsNormals.R
+
 if [ "$ASSAY" == "genome" ]; then
     # Combined SV/SNV/CNV report, needs the SV calls so WGS only
     run_step Rscript $RDIR/scripts/reportAll.R
@@ -123,6 +127,9 @@ cp out/*/runlog/cmd.sh.log post/pipeline_info
 
 # Pairs refit with a manual dipLogR (bin/refitFacets.sh), if any
 cp out/*/runlog/facets_dipLogR.csv post/pipeline_info 2>/dev/null || true
+
+# Pairs whose normal is from another person (--facets-unmatched), if any
+cp out/*/runlog/facets_unmatched.csv post/pipeline_info 2>/dev/null || true
 
 cat <<-END_VERSION > $CMD_LOG
 DATE: $(date)

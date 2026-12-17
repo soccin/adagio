@@ -260,6 +260,7 @@ facets_qc <- fs::dir_ls("out", recurse = TRUE, regexp = "\\.facets_qc\\.txt$") |
   quiet_type_convert() |>
   mutate(
     manual_dipLogR = tumor_sample_id %in% read_manual_diplogr(),
+    unmatched_normal = tumor_sample_id %in% read_unmatched_normal(),
     cnv_included = facets_sample_pass(facets_qc, dipLogR, manual_dipLogR)
   ) |>
   transmute(
@@ -271,6 +272,7 @@ facets_qc <- fs::dir_ls("out", recurse = TRUE, regexp = "\\.facets_qc\\.txt$") |
     FGA = if_else(cnv_included, fga, NA),
     dipLogR,
     manual_dipLogR,
+    unmatched_normal,
     cnv_included
   )
 
@@ -425,6 +427,7 @@ col_desc <- tribble(
   "SampleSummary", "FGA", "Fraction of the genome altered (FACETS). Blank when the sample fails the FACETS gate",
   "SampleSummary", "dipLogR", "FACETS diploid log ratio",
   "SampleSummary", "manual_dipLogR", "TRUE when FACETS was refit with a dipLogR set by an analyst (bin/refitFacets.sh)",
+  "SampleSummary", "unmatched_normal", "TRUE when the normal is from another person and FACETS called heterozygous SNPs from the tumor (--facets-unmatched)",
   "SampleSummary", "cnv_included", str_glue("TRUE when the sample passes the FACETS gate and contributes CNV events: manual_dipLogR TRUE, facets_qc TRUE or |dipLogR| < {max_abs_diplogr}"),
   "GeneRanking", "Rank", "Rank by Tumors; ties share a rank",
   "GeneRanking", "Gene", "Gene symbol",
