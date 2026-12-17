@@ -140,6 +140,14 @@ Tempo submodule `a7ecd35a` to `bc157f0a` (branch `devs`, 3 commits; see
   `a3f9dd8`, `df93eed`, `119afec`]
 
 ### Fixed
+- `refitFacets.sh` reported a refit as done when `DoFacetsRefit` failed
+  every attempt (Nextflow exits 0 under the IRIS `errorStrategy`),
+  leaving `out/` without that pair in the cohort files. It now checks
+  this run's trace for a completed `DoFacetsRefit` of each refit pair;
+  if one is missing, or Nextflow fails, it writes
+  `out/<PID>/runlog/refit_FAILED.txt`, keeps the old dipLogR list,
+  removes `facets_dipLogR.csv.new` and exits 1, and `doPost.sh` fails
+  while that file exists (#32)
 - The sex table of the concordance page (both QC reports): the Status
   wraps at 38 characters and the rows fit 6 lines, so a long status no
   longer runs off the page and rows no longer overlap the legend

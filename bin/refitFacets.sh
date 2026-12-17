@@ -36,6 +36,12 @@
 # The refit pairs' current FACETS folders (without the snp-pileup) are
 # copied to facets_refit/<DATE>/ in the project folder first.
 #
+# If nextflow fails, or a refit pair has no DoFacetsRefit task that
+# completed in this run's trace, the script writes
+# out/<PROJECT_ID>/runlog/refit_FAILED.txt, keeps the old dipLogR list
+# and exits 1; bin/doPost.sh then fails, so the project cannot be
+# delivered until a refit succeeds.
+#
 # Exception: a run started before the --facets-unmatched change (adagio
 # v3.2.4 or older) has no cached FACETS task that this adagio can reuse,
 # because the DoFacets command changed. Its first refit reruns the
@@ -214,6 +220,10 @@ LOG=${PROJECT_ID}_refitFacets_${DS}.log
 
 echo "${NF_ARGS[@]}" --outDir $ODIR --facetsDipLogR $DIPLOGR_NEW ${UNMATCHED_ARGS[@]+"${UNMATCHED_ARGS[@]}"} > $LOG
 
+# Tempo names its trace execution_trace_<launch time>.txt in the same
+# format, so the traces of this run are those named at or after this
+NF_START=$(date +%Y-%m-%d_%H-%M-%S)
+
 # No pipefail: the pipeline's status is tee's, so set -e does not stop
 # here and PIPESTATUS has nextflow's
 "${NF_ARGS[@]}" \
@@ -226,12 +236,64 @@ NF_EXIT=${PIPESTATUS[0]}
 
 popd
 
-if [ "$NF_EXIT" != "0" ]; then
-    echo -e "\nERROR: nextflow exited $NF_EXIT; see $WORKDIR/$LOG"
-    echo -e "The project's dipLogR list is unchanged; the new one is $DIPLOGR_NEW\n"
+#
+# A failed refit can leave out/ broken: with the IRIS errorStrategy a
+# DoFacetsRefit task that fails every attempt is ignored and nextflow
+# exits 0, but the pair's fit was already taken out of the run, so the
+# cohort files are rebuilt without it. Write REFIT_FAILED, which stops
+# bin/doPost.sh (and so bin/deliver.sh), keep the old dipLogR list, and
+# exit 1. A later refit that succeeds removes the file.
+#
+REFIT_FAILED=$ODIR/runlog/refit_FAILED.txt
+
+refit_failed() {
+    rm -f $DIPLOGR_NEW
+    {
+        echo "ERROR: FACETS refit $DS failed: $1"
+        echo "Nextflow log: $WORKDIR/$LOG"
+        echo "out/ may be incomplete and must not be delivered. Fix or drop"
+        echo "these pairs in the CSV and rerun bin/refitFacets.sh; this file"
+        echo "is removed when a refit succeeds. The dipLogR list is unchanged."
+    } | tee $REFIT_FAILED
     exit 1
+}
+
+if [ "$NF_EXIT" != "0" ]; then
+    refit_failed "nextflow exited $NF_EXIT"
 fi
 
+# Each refit pair needs a DoFacetsRefit task that ended COMPLETED (or
+# CACHED) in this run's trace
+TRACES=()
+for TRACE in $ODIR/pipeline_info/execution_trace_*.txt; do
+    [ -e "$TRACE" ] || continue
+    TRACE_TIME=$(basename $TRACE .txt)
+    TRACE_TIME=${TRACE_TIME#execution_trace_}
+    if [ "${TRACE_TIME//[^0-9]/}" -ge "${NF_START//[^0-9]/}" ]; then
+        TRACES+=("$TRACE")
+    fi
+done
+if [ "${#TRACES[@]}" -eq 0 ]; then
+    refit_failed "no trace file of this run in $ODIR/pipeline_info"
+fi
+
+FIT_PAIRS=$(awk -F'\t' '
+    FNR == 1 { for (i = 1; i <= NF; i++) col[$i] = i; next }
+    $col["process"] ~ /DoFacetsRefit$/ && ($col["status"] == "COMPLETED" || $col["status"] == "CACHED") {
+        print $col["tag"]
+    }' "${TRACES[@]}" | sort -u)
+
+FAILED_PAIRS=""
+for PAIR in $REFIT_PAIRS; do
+    if ! grep -qxF "$PAIR" <<< "$FIT_PAIRS"; then
+        FAILED_PAIRS="$FAILED_PAIRS $PAIR"
+    fi
+done
+if [ -n "$FAILED_PAIRS" ]; then
+    refit_failed "no new fit for$FAILED_PAIRS"
+fi
+
+rm -f $REFIT_FAILED
 mv $DIPLOGR_NEW $DIPLOGR_CSV
 cp $DIPLOGR_CSV $ARCHIVE/facets_dipLogR.after.csv
 
