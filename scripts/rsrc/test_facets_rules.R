@@ -64,6 +64,26 @@ focal_cases <- tibble::tribble(
 
 stopifnot(identical(is_focal_seg(focal_cases$seg_length), focal_cases$expected))
 
+# Pair lists
+# ==========
+# Fixtures in test_data/facets_rules, each one the out/ folder of a
+# project. with_lists has both lists, and a facets_dipLogR.csv.new (the
+# file bin/refitFacets.sh writes before a refit succeeds) that must not
+# be read. no_lists has neither list.
+
+lists_dir <- file.path(get_script_dir(), "test_data", "facets_rules")
+
+stopifnot(identical(
+  read_manual_diplogr(file.path(lists_dir, "with_lists")),
+  "T1__N1"
+))
+stopifnot(identical(
+  read_unmatched_normal(file.path(lists_dir, "with_lists")),
+  c("T2__N9", "T3__N9")
+))
+stopifnot(identical(read_manual_diplogr(file.path(lists_dir, "no_lists")), character(0)))
+stopifnot(identical(read_unmatched_normal(file.path(lists_dir, "no_lists")), character(0)))
+
 # Thresholds are locked
 # =====================
 

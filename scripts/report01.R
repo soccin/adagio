@@ -29,6 +29,7 @@ facetsDat=map(facetsQCFiles,read_tsv,show_col_types = FALSE,progress=F,col_types
     quietly(type_convert)(.) %>% pluck("result") %>%
     select(tumor_sample_id,facets_qc,purity=purity_run_Purity,ploidy,fga,dipLogR) %>%
     mutate(manual_dipLogR=tumor_sample_id %in% read_manual_diplogr()) %>%
+    mutate(unmatched_normal=tumor_sample_id %in% read_unmatched_normal()) %>%
     separate(tumor_sample_id,c("SampleID","NormalID"),sep="__")
 
 #
@@ -57,7 +58,7 @@ sampleData=read_tsv(sampleDataFile,show_col_types=FALSE,progress=F) %>%
     select(-matches("^SB|^HLA|^MSI")) %>%
     select(SampleID=Sample,NormalID,`Mutation Count`=Number_of_Mutations,TMB) %>%
     left_join(facetsDat,by = join_by(SampleID, NormalID)) %>%
-    select(-facets_qc,-dipLogR,-manual_dipLogR,facets_qc,dipLogR,manual_dipLogR) %>%
+    select(-facets_qc,-dipLogR,-manual_dipLogR,-unmatched_normal,facets_qc,dipLogR,manual_dipLogR,unmatched_normal) %>%
     rename(`Facets Purity`=purity,`Facets Ploidy`=ploidy,`Fraction Genome Altered`=fga)
 
 if(!(ASSAY=="WES" || ASSAY=="exome")) {

@@ -21,7 +21,7 @@ curl -s https://get.nextflow.io | bash
 ## Tempo
 
 Currently using a fork of [Tempo](http://github.com/mskcc/tempo), branch
-`devs-iris`. You can find that here:
+`devs`. You can find that here:
 
 ```
 git clone https://github.com/soccin/tempo

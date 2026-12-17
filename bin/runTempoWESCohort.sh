@@ -84,6 +84,7 @@ DEFAULT_WORKFLOWS=snv,qc,facets
 WORKFLOWS=$DEFAULT_WORKFLOWS
 WORKFLOW_MODE="default"
 ANONYMIZE=false
+FACETS_UNMATCHED=""
 
 # Save the full command line for the run log; the loop below shifts
 # the options off
@@ -105,6 +106,19 @@ while [[ $# -gt 0 ]]; do
             WORKFLOW_MODE="add"
             shift
             ;;
+        --facets-unmatched=*)
+            # Tumors whose normal is from another person: a CSV
+            # (SAMPLE or SAMPLE,HET_THRESH) or "all". For these pairs
+            # FACETS calls het SNPs from the tumor.
+            FACETS_UNMATCHED="${1#*=}"
+            # An empty value (for example an unset shell variable) must
+            # not start a run with every pair in matched mode
+            if [ -z "$FACETS_UNMATCHED" ]; then
+                echo -e "\nERROR: --facets-unmatched needs a value: a CSV file or 'all'\n"
+                exit 1
+            fi
+            shift
+            ;;
         --anonymize)
             # WES-only: anonymizes FASTQ read IDs before alignment.
             # WGS pipeline starts from BAMs, so this flag has no meaning there.
@@ -119,11 +133,15 @@ done
 
 if [ "$#" -lt "3" ]; then
     echo
-    echo usage: runTempoWESCohort.sh [--workflows=W1,W2,...] [--add-workflows=W3,W4,...] [--anonymize] PROJECT_ID MAPPING.tsv PAIRING.tsv [AGGREGATE.tsv]
+    echo usage: runTempoWESCohort.sh [--workflows=W1,W2,...] [--add-workflows=W3,W4,...] [--anonymize] [--facets-unmatched=LIST] PROJECT_ID MAPPING.tsv PAIRING.tsv [AGGREGATE.tsv]
     echo
     echo "  --workflows=W1,W2,...      Replace default workflows (default: snv,qc,facets)"
     echo "  --add-workflows=W3,W4,...  Add to default workflows"
     echo "  --anonymize                Pass --anonymizeFQ to Tempo"
+    echo "  --facets-unmatched=LIST    Tumors whose normal is from another person; FACETS"
+    echo "                             calls het SNPs from the tumor for them. LIST is a CSV"
+    echo "                             with the header SAMPLE or SAMPLE,HET_THRESH (SAMPLE is"
+    echo "                             the tumor id), or 'all' for every pair"
     echo
     echo "  Available workflows:"
     echo "    Somatic: snv, mutsig, lohhla, facets, msisensor"
@@ -145,6 +163,32 @@ fi
 ODIR=$(pwd -P)/out/${PROJECT_ID}
 
 echo \$ODIR=$ODIR
+
+#
+# Pairs whose normal is from another person (--facets-unmatched). The
+# list is checked against the pairing file before anything runs and
+# written in Tempo's format to the run log folder, where the reports
+# (scripts/rsrc/facets_rules.R), doPost.sh and refitFacets.sh read it.
+# A list left there by an earlier run of this project folder is
+# replaced; without the option it stops the run, because the reports
+# would label its pairs as unmatched.
+#
+FACETS_UNMATCHED_CSV=$ODIR/runlog/facets_unmatched.csv
+if [ -n "$FACETS_UNMATCHED" ]; then
+    if [[ ",$WORKFLOWS," != *",facets,"* ]]; then
+        echo -e "\nERROR: --facets-unmatched needs the facets workflow; workflows are $WORKFLOWS\n"
+        exit 1
+    fi
+    if [ "$FACETS_UNMATCHED" != "all" ]; then
+        FACETS_UNMATCHED=$(realpath $FACETS_UNMATCHED)
+    fi
+    mkdir -p $ODIR/runlog
+    Rscript $ADIR/scripts/facetsUnmatchedCSV.R $FACETS_UNMATCHED $PAIRING $FACETS_UNMATCHED_CSV
+elif [ -e "$FACETS_UNMATCHED_CSV" ]; then
+    echo -e "\nERROR: $FACETS_UNMATCHED_CSV exists but --facets-unmatched was not given."
+    echo -e "The reports would label its pairs as unmatched. Remove the file or give the option.\n"
+    exit 1
+fi
 
 mkdir -p $WORKDIR
 pushd $WORKDIR
@@ -177,6 +221,10 @@ if [ "$ANONYMIZE" == "true" ]; then
     NF_PARAMS="--anonymizeFQ"
 else
     NF_PARAMS=""
+fi
+
+if [ -n "$FACETS_UNMATCHED" ]; then
+    NF_PARAMS="$NF_PARAMS --facetsUnmatched $FACETS_UNMATCHED_CSV"
 fi
 
 nextflow run $ADIR/tempo/dsl2.nf -ansi-log $ANSI_LOG \
@@ -225,6 +273,7 @@ TARGETS_BASE: $TARGETS_BASE
 DEFAULT_WORKFLOWS: $DEFAULT_WORKFLOWS
 WORKFLOWS: $WORKFLOWS
 WORKFLOW_MODE: $WORKFLOW_MODE
+FACETS_UNMATCHED: ${FACETS_UNMATCHED:-none}
 
 Script: $0 $ARGS
 

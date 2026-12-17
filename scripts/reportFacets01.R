@@ -132,10 +132,14 @@ qc_data <- map(
   type_convert()
 
 # Remove paths that are not useful for users; flag manual dipLogR fits
+# and pairs whose normal is from another person
 qc_data <- qc_data |>
   select(-path, -purity_run_prefix, -hisens_run_prefix) |>
-  mutate(manual_dipLogR = tumor_sample_id %in% read_manual_diplogr()) |>
-  relocate(manual_dipLogR, .after = tumor_sample_id)
+  mutate(
+    manual_dipLogR = tumor_sample_id %in% read_manual_diplogr(),
+    unmatched_normal = tumor_sample_id %in% read_unmatched_normal()
+  ) |>
+  relocate(manual_dipLogR, unmatched_normal, .after = tumor_sample_id)
 
 # Extract samples that fail the filter:
 #   manual_dipLogR || facets_qc || |dipLogR| < max_abs_diplogr
@@ -149,6 +153,7 @@ message(
   "|dipLogR| >= ", max_abs_diplogr, " and no manual dipLogR"
 )
 message("Manual dipLogR fits: ", sum(qc_data$manual_dipLogR))
+message("Unmatched normal fits: ", sum(qc_data$unmatched_normal))
 if (length(failed_samples) > 0) {
   message("Failed samples: ", str_c(failed_samples, collapse = ", "))
 }
@@ -242,14 +247,14 @@ facets_parameters <- run_info_raw |>
 
 # Prepare QC flags for joining
 facets_qc_flags <- qc_data |>
-  select(Sample = tumor_sample_id, facets_qc, manual_dipLogR)
+  select(Sample = tumor_sample_id, facets_qc, manual_dipLogR, unmatched_normal)
 
 # Clean run info and add QC flags
 run_info <- run_info_raw |>
   select(-all_of(param_cols)) |>
   mutate(Sample = str_remove(Sample, "_purity$")) |>
   left_join(facets_qc_flags, by = "Sample") |>
-  select(Sample, facets_qc, manual_dipLogR, everything())
+  select(Sample, facets_qc, manual_dipLogR, unmatched_normal, everything())
 
 # Arm-level copy number alterations (broad chromosomal changes)
 arm_level_files <- fs::dir_ls("out", recurse = 3,

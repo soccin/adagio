@@ -28,6 +28,15 @@ Somatic mutations from Tempo's filtered cohort MAF (`mut_somatic.maf`).
 - `manual_dipLogR`: TRUE if FACETS was refit with a dipLogR set by an
   analyst after review of the default fit. The list of these pairs and
   their values is in `pipeline_info/facets_dipLogR.csv`.
+- `unmatched_normal`: TRUE if the analyst listed the pair as having a
+  normal from another person when the run was started. For these pairs
+  FACETS chose the heterozygous SNPs from the tumor reads instead of
+  the normal (see "Unmatched normals" below). The list is in
+  `pipeline_info/facets_unmatched.csv`. FALSE means the pair was not
+  listed; it does not show that the normal is the patient's, which is
+  what the tumor/normal concordance in the QC report checks. The list
+  can be given for exome projects only, so the column is FALSE for
+  every pair of a whole-genome project.
 - `NonSyn Mutation Count`: mutations in the Mutations sheet, not counting
   the TERT promoter mutations added back (see below). Blank for a tumor
   with none.
@@ -36,6 +45,32 @@ A sample passes the FACETS check if `manual_dipLogR` is TRUE,
 `facets_qc` is TRUE, or `|dipLogR| < 0.5`. For samples that do not pass, `Facets Ploidy` and
 `Fraction Genome Altered` are left blank because the fit is not
 reliable. Purity is always shown.
+
+**Unmatched normals.** When a tumor has no normal from the same patient,
+it is paired with a normal from another person or a pooled normal.
+FACETS then cannot take the patient's heterozygous SNPs from the normal,
+so for these pairs it takes them from the tumor: a SNP is used if its
+tumor allele fraction is between the threshold in
+`pipeline_info/facets_unmatched.csv` (`HET_THRESH`) and 1 minus that
+threshold, at a tumor depth of 50 or more. The normal is still used for
+the read depth ratio. This mode is used in exome projects only; in a
+whole-genome project every pair is fit with the SNPs of its normal. For
+a pair fit in this mode:
+
+- Which regions have LOH is the most reliable result, with the two
+  exceptions in the next two points. Purity and ploidy are less certain
+  than for a matched pair, and two different fits can match the data
+  equally well; check the copy number plot.
+- In a very pure tumor (purity above about 0.9) part of the LOH SNPs
+  fall under the threshold and are not used; the allele-specific copy
+  number of those regions can then be wrong.
+- In a tumor with no LOH the fit can give a purity that is much too
+  low.
+- The contamination check of FACETS QC cannot fail, because it counts
+  SNPs that are heterozygous in the normal and homozygous in the tumor.
+- The tumor/normal concordance in the QC report is low, as expected.
+- Somatic mutation calls for these pairs can still contain germline
+  variants of the patient; the list changes FACETS only.
 
 **Gene Stats.** Genes mutated in 2 or more samples. `Count` is the number
 of samples with a mutation in the gene, `Freq` is `Count` divided by the
@@ -75,14 +110,15 @@ check (above) are left out of the `armLevel` and `geneLevelFocal` sheets
 and the `.seg` files.
 
 - `runInfo`: purity, ploidy, dipLogR and other fit results for every
-  tumor, with the `facets_qc` and `manual_dipLogR` flags.
+  tumor, with the `facets_qc`, `manual_dipLogR` and `unmatched_normal`
+  flags.
 - `armLevel`: copy number state of each autosomal chromosome arm.
 - `geneLevelFocal`: autosomal genes on a focal gain or loss (segment 1 Mb
   or shorter) in at least one tumor, where all focal gains and losses at
   the gene go the same direction, with the percentage of tumors with a
   loss, gain or copy-neutral LOH at the gene.
-- `facetsQC`: the FACETS QC metrics and flags for every tumor, and
-  `manual_dipLogR`.
+- `facetsQC`: the FACETS QC metrics and flags for every tumor,
+  `manual_dipLogR` and `unmatched_normal`.
 - `facetsParams`: the FACETS version and parameters.
 - `MissingPairs`: present only when a pair in the pairing file has no
   FACETS output; lists the pair and the missing file.
@@ -93,7 +129,9 @@ One row per tumor: purity, ploidy, dipLogR, whole genome doubling,
 fraction of the genome altered, counts of amplifications and homozygous
 deletions, fraction of the genome homozygously deleted, number of
 segments, the overall `facets_qc` flag, `manual_dipLogR` (TRUE if FACETS
-was refit with a dipLogR set by an analyst), and `FailedFilters`, the
+was refit with a dipLogR set by an analyst), `unmatched_normal` (TRUE if
+the analyst listed the pair as having a normal from another person), and
+`FailedFilters`, the
 names of the QC checks the sample failed. A `MissingPairs` sheet is added when
 a pair in the pairing file has no FACETS output.
 
@@ -116,5 +154,10 @@ projects.
 
 - `version.txt`: date, pipeline code location and version, and assay type.
 - `cmd.sh.log`: the command and settings used to run Tempo.
+- `facets_dipLogR.csv`: present only when FACETS was refit for some
+  pairs with a dipLogR set by an analyst; the pairs and values.
+- `facets_unmatched.csv`: present only when the analyst listed pairs
+  with a normal from another person; the pairs and their FACETS het SNP
+  threshold.
 - `execution_report`, `execution_timeline`, `execution_trace`: Nextflow
   reports on the run's jobs.
