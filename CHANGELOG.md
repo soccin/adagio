@@ -1,8 +1,27 @@
 # Changelog
 
-## Unreleased (v3.3.0) - FACETS refit with a manual dipLogR
+## Unreleased (v3.3.0) - FACETS refit with a manual dipLogR; FACETS for unmatched normals
 
 ### Added
+- `runTempoWESCohort.sh --facets-unmatched=LIST` (WES): tumors whose
+  normal is from another person. LIST is a CSV with the header `SAMPLE`
+  or `SAMPLE,HET_THRESH` (SAMPLE the tumor id), or `all`. For a listed
+  pair FACETS runs in unmatched mode (het SNPs from the tumor allele
+  fraction, default threshold 0.05) through Tempo's new
+  `--facetsUnmatched`; other pairs are fit as before.
+  `scripts/facetsUnmatchedCSV.R` checks the list against the pairing
+  file before the run starts and writes
+  `out/<PID>/runlog/facets_unmatched.csv`. `cmd.sh.log` has a new
+  `FACETS_UNMATCHED:` line.
+- `scripts/checkFacetsNormals.R`, run by `doPost.sh`: a WARNING for a
+  pair with Conpair concordance below 95% that is not in the list, or a
+  listed pair at 95% or more.
+- `doPost.sh` copies `facets_unmatched.csv` to `post/pipeline_info`.
+- `refitFacets.sh` passes the run's `facets_unmatched.csv` again, so a
+  listed pair is refit with a manual dipLogR in unmatched mode.
+- `read_unmatched_normal()` in `scripts/rsrc/facets_rules.R`; the
+  reports add an `unmatched_normal` column next to `manual_dipLogR`
+  (same report versions as below). The sample rule is unchanged.
 - `bin/refitFacets.sh DIPLOGR.csv` (WES): refit FACETS for some pairs
   with a manual dipLogR (CSV `SAMPLE,DIPLOGR`, SAMPLE the tumor id) by
   resuming the run in its `WORKDIR` with Tempo's new `--facetsDipLogR`.
@@ -22,7 +41,13 @@
   The reports add a `manual_dipLogR` column, and their versions go up:
   `*_SNV_Report01_v5.xlsx` (was v4), `*_facets_v6.xlsx` (was v5),
   `*_facetsQCRpt_v2.xlsx` (was v1), `*_All_Report01_v3.xlsx` (was v2).
-- Tempo submodule: `feat/facets-diplogr-01` (see `CHANGELOG_TEMPO.md`).
+- Tempo submodule: `feat/facets-diplogr-01`, then
+  `feat/facets-unmatched-01` (see `CHANGELOG_TEMPO.md`).
+- FACETS is now run through Tempo's copy of the facets-suite wrapper
+  (`run-facets-wrapper-tempo.R`) for every pair. The output files of a
+  matched pair are the same as before. For a listed pair the `.out`
+  files say `# unmatched = TRUE, het.thresh <value>`. A project started before this change reruns FACETS for all its pairs
+  once when it is next resumed (for example by `refitFacets.sh`).
 
 ## v3.2.4 [2026-11-29] - Cordelia Patch: Exome QC Report, Delivery Checks, Per-Assay Docs
 

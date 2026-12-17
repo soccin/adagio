@@ -57,6 +57,46 @@ which writes `runlog/pair_check.txt`), or, for WES, submit the Picard
 QC jobs (`scripts/picardqc/doPicardQC.sh -w -p <PROJECT_ID>`, run from
 the project folder; `-w` waits for them).
 
+## WES: tumors with a normal from another person
+
+FACETS takes the patient's heterozygous SNPs from the normal. If the
+normal of a pair is from another person (another patient's normal or a
+pooled normal), name the tumor when starting the run:
+
+```
+sbatch <adagio>/bin/runTempoWESCohort.sh --facets-unmatched=UNMATCHED.csv \
+    PROJECT_ID MAPPING.tsv PAIRING.tsv
+```
+
+`UNMATCHED.csv` has the header `SAMPLE` (the tumor id), or
+`SAMPLE,HET_THRESH` to set the threshold of a pair; `--facets-unmatched=all`
+lists every pair. For a listed pair FACETS runs in unmatched mode: a SNP
+is heterozygous if its tumor allele fraction is between `HET_THRESH`
+(default 0.05) and 1 - `HET_THRESH` at a tumor depth of 50 or more; the
+normal is used for the read depth ratio only. Other pairs are fit as
+before. Each pair is fit once, by `DoFacets`.
+
+- The list is checked against the pairing file before the run starts
+  and written to `out/<PROJECT_ID>/runlog/facets_unmatched.csv`
+  (`scripts/facetsUnmatchedCSV.R`). The reports mark these pairs
+  `unmatched_normal`.
+- `doPost.sh` compares the list with Conpair
+  (`scripts/checkFacetsNormals.R`) and prints a WARNING for a pair with
+  concordance below 95% that is not listed, or a listed pair at 95% or
+  more. It never changes the list.
+- The option cannot be added to a finished run: start a new run. The
+  list affects FACETS and what uses its fit (MAF annotation, cohort
+  files), not variant calling.
+- Check the fit of every listed pair. LOH regions are reliable; purity
+  and ploidy are less certain than for a matched pair, and FACETS can
+  choose between two solutions differently for small changes in the
+  input. To set the dipLogR of a listed pair, use `refitFacets.sh`
+  (next section); the pair stays in unmatched mode.
+- A manual resume of such a run must keep the `--facetsUnmatched` of the
+  logged command.
+
+Exomes only for now.
+
 ## WES: refit FACETS with a manual dipLogR
 
 To rerun FACETS for some pairs with a dipLogR set by hand, write a CSV
@@ -78,6 +118,9 @@ time, so a later refit of other pairs keeps the earlier ones; a value
 for the same pair replaces the old one. The previous fits of the refit
 pairs are copied to `facets_refit/<DATE>/` first. The reports mark these
 pairs `manual_dipLogR` and always keep them (`scripts/rsrc/facets_rules.R`).
+If the run has a list of pairs with a normal from another person
+(`runlog/facets_unmatched.csv`), it is passed again, so such a pair is
+refit in unmatched mode.
 
 Exomes only for now. A new run of the project from scratch does not
 apply the list.

@@ -35,8 +35,8 @@ lists only the critical open bugs, with their issue numbers.
 | Script | Purpose |
 |--------|---------|
 | `bin/runTempoWGSBam.sh` | Run WGS from BAMs (SLURM-submittable) |
-| `bin/runTempoWESCohort.sh` | Run WES from FASTQs (SLURM-submittable) |
-| `bin/refitFacets.sh DIPLOGR.csv` | WES only. Refit FACETS for some pairs with a manual dipLogR (CSV `SAMPLE,DIPLOGR`, SAMPLE the tumor id) by resuming the run in its `WORKDIR` with Tempo's `--facetsDipLogR` (`DoFacetsRefit`). Merges the CSV into `out/<PID>/runlog/facets_dipLogR.csv` (`scripts/refitFacetsCSV.R`) and always passes the whole list; copies the old fits to `facets_refit/<DATE>/`; appends to `cmd.sh.log`; then rerun `doPost.sh` (SLURM-submittable) |
+| `bin/runTempoWESCohort.sh` | Run WES from FASTQs (SLURM-submittable). `--facets-unmatched=LIST` names the tumors whose normal is from another person (CSV `SAMPLE` or `SAMPLE,HET_THRESH`, or `all`): `scripts/facetsUnmatchedCSV.R` checks it against the pairing file and writes `out/<PID>/runlog/facets_unmatched.csv`, which goes to Tempo as `--facetsUnmatched`; `DoFacets` then fits those pairs in FACETS unmatched mode (default threshold 0.05, set in `facetsUnmatchedCSV.R`). Only at the start of a new run |
+| `bin/refitFacets.sh DIPLOGR.csv` | WES only. Refit FACETS for some pairs with a manual dipLogR (CSV `SAMPLE,DIPLOGR`, SAMPLE the tumor id) by resuming the run in its `WORKDIR` with Tempo's `--facetsDipLogR` (`DoFacetsRefit`). Merges the CSV into `out/<PID>/runlog/facets_dipLogR.csv` (`scripts/refitFacetsCSV.R`) and always passes the whole list; copies the old fits to `facets_refit/<DATE>/`; appends to `cmd.sh.log`; then rerun `doPost.sh` (SLURM-submittable). Passes the run's `facets_unmatched.csv` again, so a listed pair is refit in unmatched mode |
 | `bin/makeTempoBams.sh` | Tempo alignment only: FASTQs to BQSR BAMs plus a `bamMapping.tsv` (SLURM-submittable) |
 | `bin/doPost.sh` | Run the somatic post-processing R reports after the pipeline completes. Fails at once unless `ASSAY_TYPE` in `cmd.sh.log` is `exome` or `genome`; copies the assay's output doc, PDF and HTML (`docs/output_WES.*` or `output_WGS.*`), to `post/docs` and removes a `post/pipeline_info/output.html` left by an older run. Writes `post_status.txt` in the project folder (not delivered): `RUNNING`, then `OK` with the WARNING lines of its steps, or `FAILED` with the failing step and the end of its output |
 | `bin/doGermlinePost.sh` | Run the germline reports. Disabled: exits 1 at once until it is brought in line with `doPost.sh` (TO FIX list in its header) |
@@ -79,6 +79,7 @@ writes the Picard files.
 | `reportGermSV01.R` | Germline SV report (WGS only) |
 | `reportTERT.R` | TERT mutations from the unfiltered MAFs (run by hand) |
 | `nfTraceReport.R` | Nextflow trace analysis (runs automatically post-pipeline) |
+| `checkFacetsNormals.R` | Run by `doPost.sh`. Compares `runlog/facets_unmatched.csv` with the Conpair concordance of each pair: a WARNING for a pair below `CONCORD_FAIL` (95%) that is not listed, or a listed pair at or above it. Never changes the list; exit 0 |
 | `checkPairOutputs.R` | Checks that every pair in the pairing file has the output of each workflow and writes `runlog/pair_check.txt`; the run scripts call it last and exit 3 if a pair is missing output |
 | `picardqc/doPicardQC.sh` | WES only; `runTempoWESCohort.sh` runs it with `-w` when nextflow exits 0, which waits for the array and checks that every sample has both outputs; if not, the run job exits 4 (the pair check's 3 takes precedence). By hand: `-p PROJECT_ID`, `-w` to wait. A SLURM array, one task per sample and tool, of Picard CollectHsMetrics with `COVERAGE_CAP 1000` (Tempo uses 200, which caps the median coverage, fold-80 and HS penalties) and CollectAlignmentSummaryMetrics (Tempo does not run it); writes `out/<PROJECT_ID>/post/qc/<SAMPLE>.hs_metrics.txt` and `<SAMPLE>.asm.txt`. See `scripts/picardqc/README.md` |
 | `qcdb/buildQCDb.R` | Builds the QC background database (`.rds`) from one or more finished runs (`--out=DIR1,DIR2`); reads HsMetrics and AlignmentSummaryMetrics from `out/<PROJECT_ID>/post/qc`, and the per-target GC table in `assets/qcdb/` (made by `qcdb/makeTargetGC.R`). The `.rds` files are not in git; `assets/qcdb/qcdb_index.tsv` lists them. See `scripts/qcdb/README.md` |
@@ -125,7 +126,9 @@ Shared R utilities in `scripts/rsrc/`:
   helpers and glossary layout
 - `facets_rules.R` — the only definition of the FACETS sample rule
   (manual dipLogR, `facets_qc` or `|dipLogR| < 0.5`), the focal rule
-  (segment <= 1 Mb) and `read_manual_diplogr()`; run
+  (segment <= 1 Mb), `read_manual_diplogr()` and
+  `read_unmatched_normal()` (pairs of `runlog/facets_unmatched.csv`, the
+  `unmatched_normal` report column; not part of the sample rule); run
   `test_facets_rules.R` after changing it
 - `xlsx_report.R` (openxlsx2), `xlsx_legacy.R` (openxlsx),
   `xlsx_defaults.R` — Excel writers and display defaults (zoom, window size)

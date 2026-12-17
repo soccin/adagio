@@ -181,6 +181,11 @@ baseline log ratio.</li>
 set by an analyst after review of the default fit. The list of these
 pairs and their values is in
 <code>pipeline_info/facets_dipLogR.csv</code>.</li>
+<li><code>unmatched_normal</code>: TRUE if the normal is from another
+person. For these pairs FACETS chose the heterozygous SNPs from the
+tumor reads instead of the normal (see “Unmatched normals” below). The
+list of these pairs is in
+<code>pipeline_info/facets_unmatched.csv</code>.</li>
 <li><code>NonSyn Mutation Count</code>: mutations in the Mutations
 sheet, not counting the TERT promoter mutations added back (see below).
 Blank for a tumor with none.</li>
@@ -190,6 +195,29 @@ TRUE, <code>facets_qc</code> is TRUE, or
 <code>|dipLogR| &lt; 0.5</code>. For samples that do not pass,
 <code>Facets Ploidy</code> and <code>Fraction Genome Altered</code> are
 left blank because the fit is not reliable. Purity is always shown.</p>
+<p><strong>Unmatched normals.</strong> When a tumor has no normal from
+the same patient, it is paired with a normal from another person or a
+pooled normal. FACETS then cannot take the patient’s heterozygous SNPs
+from the normal, so for these pairs it takes them from the tumor: a SNP
+is used if its tumor allele fraction is between the threshold in
+<code>pipeline_info/facets_unmatched.csv</code>
+(<code>HET_THRESH</code>) and 1 minus that threshold, at a tumor depth
+of 50 or more. The normal is still used for the read depth ratio. For
+these pairs:</p>
+<ul>
+<li>Which regions have LOH is reliable. Purity and ploidy are less
+certain than for a matched pair, and two different fits can match the
+data equally well; check the copy number plot.</li>
+<li>In a very pure tumor (purity above about 0.9) part of the LOH SNPs
+fall under the threshold and are not used.</li>
+<li>The contamination check of FACETS QC cannot fail, because it counts
+SNPs that are heterozygous in the normal and homozygous in the
+tumor.</li>
+<li>The tumor/normal concordance in the QC report is low, as
+expected.</li>
+<li>Somatic mutation calls for these pairs can still contain germline
+variants of the patient; the list changes FACETS only.</li>
+</ul>
 <p><strong>Gene Stats.</strong> Genes mutated in 2 or more samples.
 <code>Count</code> is the number of samples with a mutation in the gene,
 <code>Freq</code> is <code>Count</code> divided by the number of samples
@@ -233,8 +261,9 @@ check (above) are left out of the <code>armLevel</code> and
 <code>geneLevelFocal</code> sheets and the <code>.seg</code> files.</p>
 <ul>
 <li><code>runInfo</code>: purity, ploidy, dipLogR and other fit results
-for every tumor, with the <code>facets_qc</code> and
-<code>manual_dipLogR</code> flags.</li>
+for every tumor, with the <code>facets_qc</code>,
+<code>manual_dipLogR</code> and <code>unmatched_normal</code>
+flags.</li>
 <li><code>armLevel</code>: copy number state of each autosomal
 chromosome arm.</li>
 <li><code>geneLevelFocal</code>: autosomal genes on a focal gain or loss
@@ -242,7 +271,8 @@ chromosome arm.</li>
 and losses at the gene go the same direction, with the percentage of
 tumors with a loss, gain or copy-neutral LOH at the gene.</li>
 <li><code>facetsQC</code>: the FACETS QC metrics and flags for every
-tumor, and <code>manual_dipLogR</code>.</li>
+tumor, <code>manual_dipLogR</code> and
+<code>unmatched_normal</code>.</li>
 <li><code>facetsParams</code>: the FACETS version and parameters.</li>
 <li><code>MissingPairs</code>: present only when a pair in the pairing
 file has no FACETS output; lists the pair and the missing file.</li>
@@ -254,8 +284,9 @@ fraction of the genome altered, counts of amplifications and homozygous
 deletions, fraction of the genome homozygously deleted, number of
 segments, the overall <code>facets_qc</code> flag,
 <code>manual_dipLogR</code> (TRUE if FACETS was refit with a dipLogR set
-by an analyst), and <code>FailedFilters</code>, the names of the QC
-checks the sample failed. A <code>MissingPairs</code> sheet is added
+by an analyst), <code>unmatched_normal</code> (TRUE if the normal is
+from another person), and <code>FailedFilters</code>, the names of the
+QC checks the sample failed. A <code>MissingPairs</code> sheet is added
 when a pair in the pairing file has no FACETS output.</p>
 <h2 id="plots-and-segmentation-files-postplotsfacets">Plots and
 Segmentation Files (<code>post/plots/facets</code>)</h2>
@@ -279,6 +310,12 @@ whole-genome projects.</p>
 and assay type.</li>
 <li><code>cmd.sh.log</code>: the command and settings used to run
 Tempo.</li>
+<li><code>facets_dipLogR.csv</code>: present only when FACETS was refit
+for some pairs with a dipLogR set by an analyst; the pairs and
+values.</li>
+<li><code>facets_unmatched.csv</code>: present only when some pairs have
+a normal from another person; the pairs and their FACETS het SNP
+threshold.</li>
 <li><code>execution_report</code>, <code>execution_timeline</code>,
 <code>execution_trace</code>: Nextflow reports on the run’s jobs.</li>
 </ul>
