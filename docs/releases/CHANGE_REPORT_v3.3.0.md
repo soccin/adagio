@@ -341,8 +341,8 @@ it refuses to pull outside a SLURM job and exits 1 if a pull fails.
 
 ## 11. Found in the release review, open at release
 
-From the review of `v3.2.4..v3.3.0` on 2026-12-17. One is fixed in
-this release (#32); the others are open.
+From the review of `v3.2.4..v3.3.0` on 2026-12-17. Two are fixed in
+this release (#31, #32); the others are open.
 
 - **A genome pair page fails on a log axis with no positive value.** In
   the pair table, a block on a log axis whose values are all 0 or
@@ -366,15 +366,14 @@ this release (#32); the others are open.
   as `refitFacets.sh` and `README.md` say it does. Found by reading the
   Nextflow source; not run. Workaround: never refit a pair to a value
   it had before.
-- **A new run in a refit project folder keeps the old dipLogR list.**
-  `runTempoWESCohort.sh` stops on a leftover `facets_unmatched.csv` but
-  not on `facets_dipLogR.csv`. A new run fits every pair with the
-  default dipLogR, yet the reports still read the old list: the old
-  pairs are marked `manual_dipLogR` and always pass the sample rule,
-  `doPost.sh` delivers the old list, and the next refit merges the old
-  values in. `README.md` says a new run "does not apply the list".
-  Workaround: run `clean.sh`, or remove `out/<PID>/runlog/facets_dipLogR.csv`,
-  before a new run in the same folder.
+- **Fixed (#31): a new run in a refit project folder kept the old
+  dipLogR list.** A new run fits every pair with the default dipLogR,
+  yet the reports read the old list: the old pairs were marked
+  `manual_dipLogR` and always passed the sample rule, `doPost.sh`
+  delivered the old list, and the next refit merged the old values in.
+  `runTempoWESCohort.sh` now stops, before anything runs, if
+  `out/<PID>/runlog/facets_dipLogR.csv` or `refit_FAILED.txt` is
+  there; `clean.sh` removes them.
 - **Fixed (#32): a refit that fails on every attempt was reported as
   done.** With IRIS's `errorStrategy` (`ignore` after the last retry)
   Nextflow exits 0; the old default fit stayed in `out/` labeled
@@ -474,7 +473,8 @@ this release (#32); the others are open.
   every sample, found from the BAM paths (the part before `/sbam/`); it
   fails without them (section 11). The `WGSStats_v1` and `qcRpt01.pdf`
   files of an earlier run are removed.
-- **New runs in a refit folder**: remove `runlog/facets_dipLogR.csv`
-  first (section 11).
+- **New runs in a refit folder**: `runTempoWESCohort.sh` stops while
+  `runlog/facets_dipLogR.csv` or `refit_FAILED.txt` is there; run
+  `clean.sh` first (section 11).
 - The email links the output PDF and `methods.md` at the run's release
   tag, so they work only once the `v3.3.0` tag is pushed.

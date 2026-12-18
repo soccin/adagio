@@ -147,7 +147,9 @@ every pair. The pairs that are not refit get the same fit again; their
 fits are not copied to `facets_refit/`.
 
 Exomes only for now. A new run of the project from scratch does not
-apply the list.
+apply the list, so `runTempoWESCohort.sh` stops if
+`runlog/facets_dipLogR.csv` or `refit_FAILED.txt` is still in `out/`:
+run `bin/clean.sh` or remove them first.
 
 ## WES: Picard QC after the run
 
