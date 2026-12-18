@@ -153,6 +153,13 @@ Tempo submodule `a7ecd35a` to `bc157f0a` (branch `devs`, 3 commits; see
   `manual_dipLogR` and always kept them, though the new run fit them
   with the default dipLogR. `runTempoWESCohort.sh` now stops if
   `runlog/facets_dipLogR.csv` or `refit_FAILED.txt` is there (#31)
+- A refit that sent a pair back to an earlier value (0.1, 0.2, then 0.1)
+  left the 0.2 fit in `out/`: Nextflow took the 0.1 fit from its cache
+  and did not publish it again. `refitFacets.sh` now records each
+  completed fit in `facets_dipLogR_fits.csv` in the run's `WORKDIR` and
+  stops on an earlier value other than the pair's last. The docs no
+  longer say that a resume without `--facetsDipLogR` puts the default
+  fits back (#30)
 - The sex table of the concordance page (both QC reports): the Status
   wraps at 38 characters and the rows fit 6 lines, so a long status no
   longer runs off the page and rows no longer overlap the legend
