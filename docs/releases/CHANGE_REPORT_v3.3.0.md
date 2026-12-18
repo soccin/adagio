@@ -8,17 +8,20 @@ Changes from v3.2.4 (2026-11-29) to v3.3.0 (2026-12-17).
 
 v3.3.0 is a minor release and the first of the **Miranda** line.
 Cordelia ran from v3.0.0 to v3.2.4; the codename changes because
-Tempo's FACETS step changed. 23 non-merge commits since v3.2.4, not
-counting the release documentation. The tempo submodule moves from
-`a7ecd35a` to `bc157f0a` (branch `devs`, 3 commits), its first change
-since v3.2.1. IRIS is the only supported cluster.
+Tempo's FACETS step changed. 29 non-merge commits since v3.2.4, not
+counting the release documentation; 6 of them fix problems with the
+refit found in the release review (#30, #31, #32; section 11). The
+tempo submodule moves from `a7ecd35a` to `bc157f0a` (branch `devs`, 3
+commits), its first change since v3.2.1. IRIS is the only supported
+cluster.
 
 Headline items:
 
 1. **FACETS refit with a manual dipLogR** (WES). `bin/refitFacets.sh`
    resumes a finished run with Tempo's new `--facetsDipLogR`, so only
    the listed pairs' FACETS fit and what uses it rerun. The reports mark
-   these pairs `manual_dipLogR` and always keep them.
+   these pairs `manual_dipLogR` and always keep them. A failed refit
+   blocks delivery.
 2. **FACETS for tumors with a normal from another person** (WES).
    `runTempoWESCohort.sh --facets-unmatched=LIST` fits the listed pairs
    in FACETS unmatched mode, through Tempo's new `--facetsUnmatched`.
@@ -40,7 +43,8 @@ Headline items:
 
 ## 1. FACETS refit with a manual dipLogR (`bin/refitFacets.sh`)
 
-New in this release (`2f27e7c`, `78f5605`, `a053384`). From the project
+New in this release (`2f27e7c`, `78f5605`, `a053384`; checks added in
+the release review: `288d769`, `a80f102`, `f48a58c`). From the project
 folder:
 
 ```
@@ -56,7 +60,7 @@ bin/doPost.sh   # after it finishes
   replaces the old one. The whole list is passed each time, so a later
   refit of other pairs keeps the earlier ones. The merged list is
   written to `facets_dipLogR.csv.new` and moved into place only when
-  Nextflow exits 0.
+  the refit succeeds (see below).
 - The script reads `cmd.sh.log`, refuses genome runs and runs whose
   `WORKDIR` is gone, and reruns the logged `nextflow run` command in
   the `WORKDIR` with this adagio, `-resume`, this project's `out/`, and
@@ -74,9 +78,30 @@ bin/doPost.sh   # after it finishes
 - `DoFacetsRefit` resources in `conf/tempo-wes-iris.config`: 2 CPUs,
   16 GB per attempt, and the `DoFacets` time tiers (2 h first).
 - `doPost.sh` copies `facets_dipLogR.csv` to `post/pipeline_info`.
+- **A failed refit blocks delivery** (#32). The refit succeeds only if
+  Nextflow exits 0 and each refit pair has a `DoFacetsRefit` task that
+  ended `COMPLETED` or `CACHED` in this run's trace (the IRIS
+  `errorStrategy` ignores a task that fails every attempt, and Nextflow
+  then exits 0). Otherwise the script writes
+  `out/<PID>/runlog/refit_FAILED.txt`, keeps the old list, removes
+  `facets_dipLogR.csv.new` and exits 1; `doPost.sh` fails while that
+  file exists, so `deliver.sh` refuses. A refit that succeeds removes
+  it.
+- **No refit back to an earlier value** (#30). Nextflow does not publish
+  a cached task's outputs again, so a pair refit to 0.1, then 0.2, then
+  0.1 would keep the 0.2 fit in `out/`. The script records each
+  completed fit in `facets_dipLogR_fits.csv` in the run's `WORKDIR`,
+  next to the cache, and stops before anything runs if a pair asks for
+  an earlier value of the run other than its last. Use a slightly
+  different value (0.101).
 - A manual resume of a refit project must add `--facetsDipLogR` with
-  that file, or the refit pairs go back to their default fits
-  (`README.md`).
+  that file. Without it Tempo uses the default fits again, but takes
+  them from its cache without publishing them, so `out/` is left with a
+  mix of refit and default results (`README.md`).
+- A new run in the project folder stops while `facets_dipLogR.csv` or
+  `refit_FAILED.txt` is in `out/<PID>/runlog` (#31): the new run fits
+  every pair with the default dipLogR, but the reports would read the
+  old list. Run `clean.sh` first.
 
 ---
 
@@ -244,6 +269,9 @@ API changes for code that calls the shared files: `concordance_pages()`
 
 - Runs `qcWGSReportV1.R` for genomes and `checkFacetsNormals.R <ASSAY>`
   for both assays; no longer runs `getWGSStats.R`.
+- Fails at once, with `post_status.txt` `FAILED`, while
+  `out/*/runlog/refit_FAILED.txt` exists (a failed `refitFacets.sh`,
+  section 1), so the project cannot be delivered.
 - Copies `facets_dipLogR.csv` and `facets_unmatched.csv` from
   `out/<PID>/runlog` to `post/pipeline_info`, after removing copies an
   earlier run left there.
@@ -332,6 +360,15 @@ it refuses to pull outside a SLURM job and exits 1 if a pull fails.
 - **FACETS refit.** On a copy of Proj_17653_D (`78f5605`): only the
   refit pair's FACETS and its dependents reran; a second run with the
   same CSV was all cached.
+- **Refit checks from the review** (#30, #31, #32), on toy inputs only,
+  not on a real refit: the trace check and fit recording on 8 fake
+  traces (completed, cached, a retry that completed, all attempts
+  failed, one of two pairs failed, a refit only in an older trace, a
+  similar pair id, Nextflow failing after one pair completed); the
+  earlier-value check on 9 toy lists, including a rerun of the same CSV
+  after a failed refit; `doPost.sh` ending `FAILED` on a toy project with
+  `refit_FAILED.txt`; `runTempoWESCohort.sh` stopping on each leftover
+  file before any job or folder is made.
 - **Unmatched mode.** Run on Proj_17653_D (WES). In Tempo, a matched and
   an unmatched pair gave the same fits with the final wrapper
   (`bc157f0a`) as before it.
@@ -344,7 +381,8 @@ it refuses to pull outside a SLURM job and exits 1 if a pull fails.
 From the review of `v3.2.4..v3.3.0` on 2026-12-17. Three are fixed in
 this release (#30, #31, #32); the others are open.
 
-- **A genome pair page fails on a log axis with no positive value.** In
+- **A genome pair page fails on a log axis with no positive value**
+  (#29). In
   the pair table, a block on a log axis whose values are all 0 or
   missing stops `qcWGSReportV1.R` (`'from' must be a finite number`,
   or `attempt to set an attribute on NULL`), so `doPost.sh` fails and
@@ -398,49 +436,49 @@ this release (#30, #31, #32); the others are open.
   `reportFacets01.R`, `checkFacetsNormals.R` and `reportAll.R`. There
   is no workaround without a code change: `qcWGSReportV1.R --metrics`
   works by hand, but `doPost.sh` runs it again without the option.
-- **A refit can switch a pair to unmatched mode.** `refitFacets.sh`
+- **A refit can switch a pair to unmatched mode** (#34). `refitFacets.sh`
   passes `facets_unmatched.csv` whenever it exists, even when the logged
   command had no `--facetsUnmatched`. This happens if a second run
   started with a list was killed before it wrote `cmd.sh.log`, leaving
   the first run's log next to the new list.
-- **The refit uses the pairing file named in the logged command**, not
-  the copy in `out/<PID>/runlog`. If that file was edited after the run,
-  the resume and the pair check use the edited one.
-- **`pullImages.sh` likely always exits 1.** `tempo/conf/containers.config`
-  names `quay.io/wtsicgp/ascatNgs:4.4.0`; docker references must be
-  lowercase, so that pull should fail every time. adagio never uses it
-  (`--svcnv ascat` only). Not run on this host. `sachet/polysolver:v4`
-  (hlatyping and neoantigen only) is also missing from the cache.
+- **The refit uses the pairing file named in the logged command**
+  (#34), not the copy in `out/<PID>/runlog`. If that file was edited
+  after the run, the resume and the pair check use the edited one.
+- **`pullImages.sh` likely always exits 1** (#36).
+  `tempo/conf/containers.config` names `quay.io/wtsicgp/ascatNgs:4.4.0`;
+  docker references must be lowercase, so that pull should fail every
+  time. adagio never uses it (`--svcnv ascat` only). Not run on this
+  host. `sachet/polysolver:v4` (hlatyping and neoantigen only) is also
+  missing from the cache.
 - **The `DoFacets` cache key follows the wrapper folder's path and
-  mtime**, not the wrapper's content (Tempo is run from a local path).
-  A git update that rewrites any file in
+  mtime** (#37), not the wrapper's content (Tempo is run from a local
+  path). A git update that rewrites any file in
   `containers/facets-suite-preview-htstools/`, or a refit from another
   adagio checkout, reruns FACETS for every pair; an in-place edit that
   keeps the folder's mtime is not seen.
-- **No range check on DIPLOGR.** `refitFacetsCSV.R` and Tempo's reader
-  accept `Infinity`, which reaches FACETS; `Inf` passes R and is
+- **No range check on DIPLOGR** (#34). `refitFacetsCSV.R` and Tempo's
+  reader accept `Infinity`, which reaches FACETS; `Inf` passes R and is
   rejected by Tempo after the archive copy. Tempo's reader also accepts
-  a `NaN` HET_THRESH, which adagio's check rejects first.
-- **`--facets-unmatched=all` with a duplicated pairing row** writes the
-  pair twice; Tempo stops with "listed more than once" after the job
-  starts.
-- **A failed refit leaves `runlog/facets_dipLogR.csv.new`**, which
-  `deliver.sh` delivers in `tempo/<no>/runlog` unless it is removed.
+  a `NaN` HET_THRESH, which adagio's check rejects first. A refit whose
+  FACETS fails on such a value is now caught by the #32 check.
+- **`--facets-unmatched=all` with a duplicated pairing row** (#35)
+  writes the pair twice; Tempo stops with "listed more than once" after
+  the job starts.
 - `deliver.sh` says the email links the docs at the tag "the run was
-  built from"; after a refit it is the refit's tag (section 6).
+  built from"; after a refit it is the refit's tag (section 6) (#39).
 - `qcReport01.R` exits 0 when `out/` does not hold exactly one project
-  folder, so `doPost.sh` goes on without a FACETS QC table. This was in
-  v3.2.4 too; the lines were edited in this release.
+  folder, so `doPost.sh` goes on without a FACETS QC table (#38). This
+  was in v3.2.4 too; the lines were edited in this release.
 - The genome pair table formats its count cells with one `format()`
-  call over all values. If every large value had few significant
+  call over all values (#40). If every large value had few significant
   digits (round test numbers such as 1.2e9 reads), counts would print
   as `4.0e+01`. Real read counts have 10 significant digits, so R keeps
   fixed notation; the Proj_17929 pages show `915` and `2,262`.
 - `ISSUE_BugFix_08_TempoTincDroppedDriverCalls.md` is a note for one
   project at the top of the repo. It refers to an
   `ISSUE_BugFix_00_INDEX.md` that is not in the repo, and the problem it
-  describes (Tempo drops true calls when the normal holds tumor DNA) has
-  no GitHub issue.
+  describes (Tempo drops true calls when the normal holds tumor DNA) is
+  now #41.
 
 ---
 
@@ -479,6 +517,11 @@ this release (#30, #31, #32); the others are open.
   files of an earlier run are removed.
 - **New runs in a refit folder**: `runTempoWESCohort.sh` stops while
   `runlog/facets_dipLogR.csv` or `refit_FAILED.txt` is there; run
-  `clean.sh` first (section 11).
+  `clean.sh` first (section 1).
+- **Refits.** If `refitFacets.sh` exits 1, `doPost.sh` fails until a
+  refit succeeds; read `runlog/refit_FAILED.txt`. A pair cannot go back
+  to an earlier value of the run other than its last; use a slightly
+  different one (section 1). Runs refit before v3.3.0 have no record of
+  their earlier fits, so this check starts empty for them.
 - The email links the output PDF and `methods.md` at the run's release
   tag, so they work only once the `v3.3.0` tag is pushed.

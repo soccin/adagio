@@ -5,7 +5,9 @@
 Minor release and the first of the Miranda line; Cordelia ran from
 v3.0.0 to v3.2.4. The codename changes because Tempo's FACETS step
 changed: every pair is now fit by Tempo's own copy of the facets-suite
-wrapper, which adds FACETS unmatched mode. 23 commits since v3.2.4.
+wrapper, which adds FACETS unmatched mode. 29 commits since v3.2.4,
+not counting the release documentation; 6 of them fix problems found
+in the release review (#30, #31, #32).
 Tempo submodule `a7ecd35a` to `bc157f0a` (branch `devs`, 3 commits; see
 `CHANGELOG_TEMPO.md`). IRIS only.
 
@@ -147,19 +149,20 @@ Tempo submodule `a7ecd35a` to `bc157f0a` (branch `devs`, 3 commits; see
   if one is missing, or Nextflow fails, it writes
   `out/<PID>/runlog/refit_FAILED.txt`, keeps the old dipLogR list,
   removes `facets_dipLogR.csv.new` and exits 1, and `doPost.sh` fails
-  while that file exists (#32)
+  while that file exists (#32) [`288d769`]
 - A new WES run in a refit project folder kept the old
   `facets_dipLogR.csv`: the reports marked those pairs
   `manual_dipLogR` and always kept them, though the new run fit them
   with the default dipLogR. `runTempoWESCohort.sh` now stops if
   `runlog/facets_dipLogR.csv` or `refit_FAILED.txt` is there (#31)
+  [`a80f102`]
 - A refit that sent a pair back to an earlier value (0.1, 0.2, then 0.1)
   left the 0.2 fit in `out/`: Nextflow took the 0.1 fit from its cache
   and did not publish it again. `refitFacets.sh` now records each
   completed fit in `facets_dipLogR_fits.csv` in the run's `WORKDIR` and
   stops on an earlier value other than the pair's last. The docs no
   longer say that a resume without `--facetsDipLogR` puts the default
-  fits back (#30)
+  fits back (#30) [`f48a58c`]
 - The sex table of the concordance page (both QC reports): the Status
   wraps at 38 characters and the rows fit 6 lines, so a long status no
   longer runs off the page and rows no longer overlap the legend
