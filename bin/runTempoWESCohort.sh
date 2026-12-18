@@ -165,6 +165,22 @@ ODIR=$(pwd -P)/out/${PROJECT_ID}
 echo \$ODIR=$ODIR
 
 #
+# Files left by bin/refitFacets.sh in an earlier run of this project
+# folder. A new run does not apply them (every pair starts from the
+# default dipLogR), but the reports and doPost.sh would read them: the
+# old pairs would be marked manual_dipLogR and always kept, and an old
+# refit_FAILED.txt would stop doPost.sh.
+#
+for REFIT_FILE in facets_dipLogR.csv refit_FAILED.txt; do
+    if [ -e "$ODIR/runlog/$REFIT_FILE" ]; then
+        echo -e "\nERROR: $ODIR/runlog/$REFIT_FILE is from an earlier refit of this project."
+        echo -e "A new run does not apply it, but the reports would read it."
+        echo -e "Run bin/clean.sh, or remove the file, then start the run again.\n"
+        exit 1
+    fi
+done
+
+#
 # Pairs whose normal is from another person (--facets-unmatched). The
 # list is checked against the pairing file before anything runs and
 # written in Tempo's format to the run log folder, where the reports
