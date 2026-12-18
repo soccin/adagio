@@ -1,4 +1,4 @@
-# BIC Variant Pipeline (v3.2.4): Exome Results
+# BIC Variant Pipeline (v3.3.0): Exome Results
 
 ## Introduction
 

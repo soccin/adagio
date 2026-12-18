@@ -1,8 +1,13 @@
 # CHANGELOG - Tempo Submodule
 
-This changelog documents all changes to the tempo submodule from commit `00eb724` to `a7ecd35a` (26 commits total).
+This changelog documents all changes to the tempo submodule from commit `00eb724` to `bc157f0a` (29 commits total).
 
-## adagio Unreleased (v3.3.0)
+## adagio v3.3.0 (2026-12-17)
+
+Tempo moves from `a7ecd35a` to `bc157f0a` (3 commits: `c71c1adf`,
+`3929c69b`, `bc157f0a`); `git describe` gives `cordelia-01-12-gbc157f0a`.
+This change to FACETS is why adagio starts a new codename, Miranda. No
+tempo tag is made for it yet.
 
 The development branch is now `devs`. It has every commit of `devs-iris`
 and `devs/iris`, which were deleted from `soccin/tempo` on 2026-12-17,

@@ -1,8 +1,48 @@
 # Changelog
 
-## Unreleased (v3.3.0) - FACETS refit with a manual dipLogR; FACETS for unmatched normals
+## v3.3.0 [2026-12-17] - Miranda: FACETS Refit and Unmatched Normals, Genome QC Report
+
+Minor release and the first of the Miranda line; Cordelia ran from
+v3.0.0 to v3.2.4. The codename changes because Tempo's FACETS step
+changed: every pair is now fit by Tempo's own copy of the facets-suite
+wrapper, which adds FACETS unmatched mode. 29 commits since v3.2.4,
+not counting the release documentation; 6 of them fix problems found
+in the release review (#30, #31, #32).
+Tempo submodule `a7ecd35a` to `bc157f0a` (branch `devs`, 3 commits; see
+`CHANGELOG_TEMPO.md`). IRIS only.
 
 ### Added
+- `scripts/qcWGSReportV1.R`: genome QC report, the counterpart of the
+  exome report with its look and page structure. No QC background
+  exists for genomes, so each metric is judged on its own against a
+  fixed limit (`scripts/rsrc/qc_wgs_metrics.R`): mean coverage WARN
+  below 80x tumor and 30x normal (`--coverage=T,N`); wgsTriage's limits
+  for chimeric pairs and soft-clipped bases (WARN above 1%, FAIL above
+  5%), PCT read aligned (WARN below 98%, FAIL below 95%), read overlap
+  (WARN above 10%) and total excluded bases (WARN above 35%); insert
+  size ratio of tumor and normal FAIL above 1.5; the exome report's
+  Conpair limits. Reads the Map stage's Picard `.wgs`, `.asm` and `.ism`
+  files from `<MapDir>/out/metrics/<SAMPLE>/`, MapDir being the BAM
+  path before `/sbam/` (`--metrics=DIR` to look elsewhere first).
+  Writes `post/qc/Proj_<no>_qcWGSRpt_v1_summary.pdf` (shaded WARN and
+  FAIL ranges on the summary panels), `_samples.pdf` (one page per
+  pair) and `_metrics.xlsx`; removes its earlier outputs and the old
+  `WGSStats_v1` files first. Fatal, with one message block per kind of
+  missing file: a sample not in the BAM mapping file or without one of
+  its three Picard files [`6574c5d`, `f2b6681`, `bfc84eb`, `6b3f2f9`,
+  `49ccf17`, `e741e0e`]
+- Its code in `scripts/rsrc/`: `qc_wgs_metrics.R` (metrics, limits,
+  Picard readers, `PICARD_FILE_INFO`), `qc_wgs_plots.R` (summary panels
+  and pair pages) and `qc_wgs_glossary.R` [`6574c5d`, `f2b6681`]
+- `bin/refitFacets.sh DIPLOGR.csv` (WES): refit FACETS for some pairs
+  with a manual dipLogR (CSV `SAMPLE,DIPLOGR`, SAMPLE the tumor id) by
+  resuming the run in its `WORKDIR` with Tempo's new `--facetsDipLogR`.
+  Only the refit pairs' fit and what uses it rerun. Every manual dipLogR
+  of the project is kept in `out/<PID>/runlog/facets_dipLogR.csv`
+  (`scripts/refitFacetsCSV.R` checks and merges the CSV) and passed each
+  time. The previous fits are copied to `facets_refit/<DATE>/`; the
+  refit is appended to `cmd.sh.log`. Refuses genome runs and runs whose
+  `WORKDIR` is gone [`78f5605`]
 - `runTempoWESCohort.sh --facets-unmatched=LIST` (WES): tumors whose
   normal is from another person. LIST is a CSV with the header `SAMPLE`
   or `SAMPLE,HET_THRESH` (SAMPLE the tumor id), or `all`. For a listed
@@ -13,50 +53,54 @@
   file before the run starts and writes
   `out/<PID>/runlog/facets_unmatched.csv`. `cmd.sh.log` has a new
   `FACETS_UNMATCHED:` line. An empty value (`--facets-unmatched=`)
-  stops the script.
+  stops the script, and so does a `facets_unmatched.csv` left by an
+  earlier run when the option is not given [`e9f2bcb`, `a7d2527`]
+- `refitFacets.sh` passes the run's `facets_unmatched.csv` again, so a
+  listed pair is refit with a manual dipLogR in unmatched mode. It
+  stops if the run was started with a list and that file is gone
+  [`e9f2bcb`, `a7d2527`]
 - `scripts/checkFacetsNormals.R <ASSAY>`, run by `doPost.sh`: a WARNING
   for a pair with Conpair concordance below 95% that is not in the list
   (it says to check the sample identity first, and for genomes that
   unmatched mode is not available), for a listed pair at 95% or more,
   and for a pair that could not be checked (no concordance value, or a
   listed pair with no Conpair file). The WARNING lines do not fail
-  `doPost.sh`; an R error in the script does.
-- `doPost.sh` copies `facets_unmatched.csv` to `post/pipeline_info`. It
-  first removes a copy of `facets_unmatched.csv` or `facets_dipLogR.csv`
-  left there by an earlier run of the project folder, so a run with no
-  list does not deliver an old one.
-- `refitFacets.sh` passes the run's `facets_unmatched.csv` again, so a
-  listed pair is refit with a manual dipLogR in unmatched mode. It
-  stops if the run was started with a list and that file is gone.
-- `read_unmatched_normal()` in `scripts/rsrc/facets_rules.R`; the
-  reports add an `unmatched_normal` column next to `manual_dipLogR`
-  (same report versions as below). The sample rule is unchanged. It and
-  `read_manual_diplogr()` share one reader, `read_facets_pair_list()`;
-  `test_facets_rules.R` tests both on the fixtures in
-  `scripts/rsrc/test_data/facets_rules`.
-- `bin/refitFacets.sh DIPLOGR.csv` (WES): refit FACETS for some pairs
-  with a manual dipLogR (CSV `SAMPLE,DIPLOGR`, SAMPLE the tumor id) by
-  resuming the run in its `WORKDIR` with Tempo's new `--facetsDipLogR`.
-  Only the refit pairs' fit and what uses it rerun. Every manual dipLogR
-  of the project is kept in `out/<PID>/runlog/facets_dipLogR.csv`
-  (`scripts/refitFacetsCSV.R` checks and merges the CSV) and passed each
-  time. The previous fits are copied to `facets_refit/<DATE>/`; the
-  refit is appended to `cmd.sh.log`. Refuses genome runs and runs whose
-  `WORKDIR` is gone.
-- `DoFacetsRefit` resources in `conf/tempo-wes-iris.config`.
-- `doPost.sh` copies `facets_dipLogR.csv` to `post/pipeline_info`.
+  `doPost.sh`; an R error in the script does [`d79786f`, `bab0250`]
+- `manual_dipLogR` and `unmatched_normal` columns in the SNV, FACETS,
+  FACETS QC and All reports. `read_manual_diplogr()` and
+  `read_unmatched_normal()` in `scripts/rsrc/facets_rules.R` share one
+  reader, `read_facets_pair_list()`; `test_facets_rules.R` tests both
+  on the fixtures in `scripts/rsrc/test_data/facets_rules` [`2f27e7c`,
+  `d79786f`, `bab0250`]
+- `doPost.sh` copies `facets_dipLogR.csv` and `facets_unmatched.csv` to
+  `post/pipeline_info`. It first removes copies left there by an
+  earlier run of the project folder, so a run with no list does not
+  deliver an old one [`78f5605`, `d79786f`, `bab0250`]
+- `DoFacetsRefit` resources in `conf/tempo-wes-iris.config`: 2 CPUs,
+  16 GB per attempt, the `DoFacets` time tiers [`78f5605`]
+- `scripts/pullImages.sh`: a SLURM job that pulls every Singularity
+  image Tempo can use (docker images in `tempo/conf/containers.config`,
+  https SIF images in `tempo/modules`) into the run scripts' image
+  cache, named as Nextflow names them, so Nextflow never pulls an image
+  in the driver job, where a large image can exceed
+  `singularity.pullTimeout` (20m). Skips cached images; writes to a
+  `.part` file and renames it; `-n` lists each image as CACHED or
+  MISSING without pulling; `-c` sets the cache; temp space in
+  `/localscratch/$USER/adagio_pull/$SLURM_JOB_ID`; exits 1 if a pull
+  fails [`707b45e`]
+- `ISSUE_BugFix_08_TempoTincDroppedDriverCalls.md`: Proj_17495_J, where
+  the normal holds tumor DNA (Oncoanalyser TINC 0.35), Mutect2 marks
+  true somatic calls (TP53 p.R363M, ATM p.K2363*) `artifact_in_normal`,
+  and Tempo's merge drops them although Strelka2 passes them. Options
+  listed, none chosen [`740e0ec`, `ccf5ca6`]
 
 ### Changed
 - FACETS sample rule (`scripts/rsrc/facets_rules.R`): a pair refit with
   a manual dipLogR always passes. `facets_sample_pass()` takes a third
-  argument, `manual_dipLogR`; `read_manual_diplogr()` reads the list.
-  The reports add a `manual_dipLogR` column, and their versions go up:
-  `*_SNV_Report01_v5.xlsx` (was v4), `*_facets_v6.xlsx` (was v5),
-  `*_facetsQCRpt_v2.xlsx` (was v1), `*_All_Report01_v3.xlsx` (was v2).
-- Tempo submodule: `feat/facets-diplogr-01`, then
-  `feat/facets-unmatched-01` (see `CHANGELOG_TEMPO.md`).
-- Tempo tracking branch in `.gitmodules` is now `devs`, which replaces
-  `devs-iris` and `devs/iris`.
+  argument, `manual_dipLogR`. Pairs with no list get the same result as
+  before. Report versions go up: `*_SNV_Report01_v5.xlsx` (was v4),
+  `*_facets_v6.xlsx` (was v5), `*_facetsQCRpt_v2.xlsx` (was v1),
+  `*_All_Report01_v3.xlsx` (was v2) [`2f27e7c`]
 - FACETS is now run through Tempo's copy of the facets-suite wrapper
   (`run-facets-wrapper-tempo.R`) for every pair. The output files of a
   matched pair are the same as before. For a listed pair the `.out`
@@ -64,7 +108,74 @@
   before this change reruns the snp-pileup and the FACETS fit of all
   its pairs once when it is next resumed (for example by
   `refitFacets.sh`), with the same results; `refitFacets.sh` copies
-  only the refit pairs' earlier fits to `facets_refit/`.
+  only the refit pairs' earlier fits to `facets_refit/` [`e9f2bcb`,
+  `a7d2527`]
+- Tempo submodule `a7ecd35a` to `bc157f0a`: `feat/facets-diplogr-01`,
+  then `feat/facets-unmatched-01` (see `CHANGELOG_TEMPO.md`) [`78f5605`,
+  `e9f2bcb`, `a7d2527`]
+- Tempo tracking branch in `.gitmodules` is now `devs`, which replaces
+  `devs-iris` and `devs/iris` [`119afec`]
+- `doPost.sh` runs `qcWGSReportV1.R` for genomes, before
+  `reportSV01.R`, and no longer runs `getWGSStats.R` [`774eab0`]
+- `qcReport01.R` writes no QC PDF for either assay (genomes got
+  `qcRpt01.pdf` in v3.2.4); it keeps the FACETS QC table and
+  `facetsFailedSamples`, and removes a `qcRpt01.pdf` left by an earlier
+  run [`774eab0`]
+- Per-pair QC pages of both reports: each limit is a solid line across
+  its row (a tumor's from the middle of the row up, a normal's from the
+  middle down, a pair's or a shared limit across the whole row), width
+  0.4, where they were short dotted ticks; the pair glossaries call it
+  "Limit line" [`ee1219d`]
+- Shared QC page code for the genome report, off by default so the
+  exome pages are unchanged: `text_block`, `box_block`, `table_header`
+  and `mirror_plot` (`qc_pair_page.R`) take size, ring and stripe
+  options, and `axis_left_edge()` moves there; `concordance_pages()`
+  (`qc_plots.R`) drops `maxRows` and takes `panelFn`, and draws
+  `PAIR_INSERT_RATIO` as a pair metric; `sex_rules_text(background =
+  FALSE)` (`qc_sex.R`) [`3b4f0c8`, `49ccf17`]
+- Docs: the genome QC report (`docs/output_WGS.md`, `methods.md`),
+  the refit and unmatched mode (`README.md`, `docs/output.md`,
+  `methods.md`, `DESCRIPTION_ALL_REPORT.md`,
+  `DESCRIPTION_FOCAL_GENES.md`, `METHODS_CNV_GENES.md`), the manual
+  resume of a project with FACETS lists (`README.md`), the branch name
+  (`docs/install.md`), and `CLAUDE.md` [`3b8383b`, `a053384`,
+  `a3f9dd8`, `df93eed`, `119afec`]
+
+### Fixed
+- `refitFacets.sh` reported a refit as done when `DoFacetsRefit` failed
+  every attempt (Nextflow exits 0 under the IRIS `errorStrategy`),
+  leaving `out/` without that pair in the cohort files. It now checks
+  this run's trace for a completed `DoFacetsRefit` of each refit pair;
+  if one is missing, or Nextflow fails, it writes
+  `out/<PID>/runlog/refit_FAILED.txt`, keeps the old dipLogR list,
+  removes `facets_dipLogR.csv.new` and exits 1, and `doPost.sh` fails
+  while that file exists (#32) [`288d769`]
+- A new WES run in a refit project folder kept the old
+  `facets_dipLogR.csv`: the reports marked those pairs
+  `manual_dipLogR` and always kept them, though the new run fit them
+  with the default dipLogR. `runTempoWESCohort.sh` now stops if
+  `runlog/facets_dipLogR.csv` or `refit_FAILED.txt` is there (#31)
+  [`a80f102`]
+- A refit that sent a pair back to an earlier value (0.1, 0.2, then 0.1)
+  left the 0.2 fit in `out/`: Nextflow took the 0.1 fit from its cache
+  and did not publish it again. `refitFacets.sh` now records each
+  completed fit in `facets_dipLogR_fits.csv` in the run's `WORKDIR` and
+  stops on an earlier value other than the pair's last. The docs no
+  longer say that a resume without `--facetsDipLogR` puts the default
+  fits back (#30) [`f48a58c`]
+- The sex table of the concordance page (both QC reports): the Status
+  wraps at 38 characters and the rows fit 6 lines, so a long status no
+  longer runs off the page and rows no longer overlap the legend
+  [`3b4f0c8`]
+
+### Removed
+- Genomes no longer get the `WGSStats_v1` xlsx and PDF
+  (`getWGSStats.R`, still in `scripts/`) or `qcRpt01.pdf`; the genome
+  QC report replaces them. Files left by an earlier run are removed:
+  `WGSStats_v1` by `qcWGSReportV1.R`, `qcRpt01.pdf` by `qcReport01.R`
+  [`774eab0`, `6574c5d`]
+
+See `docs/releases/CHANGE_REPORT_v3.3.0.md` for the full release narrative.
 
 ## v3.2.4 [2026-11-29] - Cordelia Patch: Exome QC Report, Delivery Checks, Per-Assay Docs
 

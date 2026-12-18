@@ -4,9 +4,9 @@ A derivation of [_Tempo_](https://github.com/mskcc/tempo).
 
 Some nice [adagios](https://open.spotify.com/playlist/3o1pG5q6H3FadR6zmeNBTo?si=48d2b7228a754dc0).
 
-## Version: v3.2.4
+## Version: v3.3.0
 
-Cordelia: current tempo submodule at `a7ecd35a` (branch `devs`).
+Miranda: current tempo submodule at `bc157f0a` (branch `devs`).
 
 ## Docs
 
@@ -46,8 +46,10 @@ To resume a run on IRIS:
 3. `cd` to the run folder and run the `nextflow run ... -resume` command
    from `cmd.sh.log` (or from `.nextflow.log` in the run folder). If the
    project has FACETS refits (`out/<PROJECT_ID>/runlog/facets_dipLogR.csv`
-   exists), add `--facetsDipLogR` with that file, or the refit pairs go
-   back to their default fits.
+   exists), add `--facetsDipLogR` with that file. Without it Tempo uses
+   the refit pairs' default fits again, but takes them from its cache
+   without publishing them, so `out/` is left with a mix of refit and
+   default results.
 
 A manual resume skips the steps the run script does after Nextflow: it
 does not copy the mapping and pairing files to `out/<PROJECT_ID>/runlog`,
@@ -133,6 +135,21 @@ refit in unmatched mode. If the run was started with a list and that
 file is gone, the script stops, because the listed pairs would be refit
 in matched mode.
 
+If the refit fails for a pair (FACETS fails on every attempt; Nextflow
+still exits 0), the script exits 1 and writes
+`out/<PROJECT_ID>/runlog/refit_FAILED.txt`, because the cohort files may
+now lack that pair. `doPost.sh` fails while that file exists, so the
+project cannot be delivered. Fix or drop the pair in the CSV and rerun
+`refitFacets.sh`; a refit that succeeds removes the file.
+
+A pair cannot go back to a value it was fit with earlier in the same
+run, other than its last one (0.1, then 0.2, then 0.1 again): Nextflow
+would take the 0.1 fit from its cache and not publish it again, so
+`out/` would keep the 0.2 fit. The script stops on such a value before
+anything runs; use a slightly different one (0.101). The fits of the
+run are recorded in `facets_dipLogR_fits.csv` in its `WORKDIR`, next to
+the cache.
+
 A run started before the `--facets-unmatched` change (adagio v3.2.4 or
 older) is the exception to "only the refit pairs rerun": the `DoFacets`
 command changed, so its first refit reruns the snp-pileup and the fit of
@@ -140,7 +157,9 @@ every pair. The pairs that are not refit get the same fit again; their
 fits are not copied to `facets_refit/`.
 
 Exomes only for now. A new run of the project from scratch does not
-apply the list.
+apply the list, so `runTempoWESCohort.sh` stops if
+`runlog/facets_dipLogR.csv` or `refit_FAILED.txt` is still in `out/`:
+run `bin/clean.sh` or remove them first.
 
 ## WES: Picard QC after the run
 

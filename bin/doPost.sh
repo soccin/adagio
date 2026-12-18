@@ -48,6 +48,16 @@ run_step() {
     done < <(grep "^WARNING" "$STEP_LOG" || true)
 }
 
+# A failed FACETS refit (bin/refitFacets.sh) can leave out/ broken; it
+# writes runlog/refit_FAILED.txt, which a later refit that succeeds removes
+STEP="check for a failed FACETS refit"
+for REFIT_FAILED in out/*/runlog/refit_FAILED.txt; do
+    if [ -e "$REFIT_FAILED" ]; then
+        cat "$REFIT_FAILED" | tee "$STEP_LOG"
+        exit 1
+    fi
+done
+
 STEP="copy pipeline_info"
 mkdir -p post/pipeline_info
 
