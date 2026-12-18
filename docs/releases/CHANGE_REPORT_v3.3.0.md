@@ -341,8 +341,8 @@ it refuses to pull outside a SLURM job and exits 1 if a pull fails.
 
 ## 11. Found in the release review, open at release
 
-From the review of `v3.2.4..v3.3.0` on 2026-12-17. Two are fixed in
-this release (#31, #32); the others are open.
+From the review of `v3.2.4..v3.3.0` on 2026-12-17. Three are fixed in
+this release (#30, #31, #32); the others are open.
 
 - **A genome pair page fails on a log axis with no positive value.** In
   the pair table, a block on a log axis whose values are all 0 or
@@ -356,16 +356,20 @@ this release (#31, #32); the others are open.
   Reproduced on toy input with the report's code and with a minimal
   ggplot2 plot of the same scales. Not seen on Proj_17495_J or
   Proj_17929, whose pairs have SVs, FACETS and TMB.
-- **A refit to a value used before leaves the wrong fit in `out/`.**
-  Nextflow 25.10.4 does not overwrite published files from cached tasks
-  (`overwrite = !task.cached`). Refit pair A with 0.1, then 0.2, then
-  0.1 again: the third run takes `DoFacetsRefit` and its downstream
-  tasks from the cache of the first, so `out/` keeps the 0.2 fit, QC and
-  annotated MAF while the list says 0.1. For the same reason a manual
-  resume without `--facetsDipLogR` does not put the default fits back,
-  as `refitFacets.sh` and `README.md` say it does. Found by reading the
-  Nextflow source; not run. Workaround: never refit a pair to a value
-  it had before.
+- **Fixed (#30): a refit to a value used before left the wrong fit in
+  `out/`.** Nextflow 25.10.4 does not overwrite published files from
+  cached tasks (`overwrite = !task.cached`). Refit pair A with 0.1, then
+  0.2, then 0.1 again: the third run took `DoFacetsRefit` and its
+  downstream tasks from the cache of the first, so `out/` kept the 0.2
+  fit, QC and annotated MAF while the list said 0.1. Found by reading
+  the Nextflow source; not run. `refitFacets.sh` now records each
+  completed fit in `facets_dipLogR_fits.csv` in the run's `WORKDIR`,
+  next to the cache, and stops before anything runs if a pair asks for
+  one of its earlier values other than its last (asking for the last
+  one again is a cache hit with nothing to publish, and is allowed).
+  For the same reason a manual resume without `--facetsDipLogR` does
+  not put the default fits back in `out/`; `refitFacets.sh` and
+  `README.md` said it did, and now say to always pass the list.
 - **Fixed (#31): a new run in a refit project folder kept the old
   dipLogR list.** A new run fits every pair with the default dipLogR,
   yet the reports read the old list: the old pairs were marked
