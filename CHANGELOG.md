@@ -148,6 +148,11 @@ Tempo submodule `a7ecd35a` to `bc157f0a` (branch `devs`, 3 commits; see
   `out/<PID>/runlog/refit_FAILED.txt`, keeps the old dipLogR list,
   removes `facets_dipLogR.csv.new` and exits 1, and `doPost.sh` fails
   while that file exists (#32)
+- A new WES run in a refit project folder kept the old
+  `facets_dipLogR.csv`: the reports marked those pairs
+  `manual_dipLogR` and always kept them, though the new run fit them
+  with the default dipLogR. `runTempoWESCohort.sh` now stops if
+  `runlog/facets_dipLogR.csv` or `refit_FAILED.txt` is there (#31)
 - The sex table of the concordance page (both QC reports): the Status
   wraps at 38 characters and the rows fit 6 lines, so a long status no
   longer runs off the page and rows no longer overlap the legend
