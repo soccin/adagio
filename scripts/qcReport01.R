@@ -67,6 +67,7 @@ flags=df %>%
 dg=df %>%
     select(all_of(facetsQCCols)) %>%
     mutate(manual_dipLogR=tumor_sample_id %in% read_manual_diplogr()) %>%
+    mutate(unmatched_normal=tumor_sample_id %in% read_unmatched_normal()) %>%
     left_join(flags,by = join_by(tumor_sample_id)) %>%
     mutate(tumor_sample_id=gsub("__.*","",tumor_sample_id))
 

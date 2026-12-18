@@ -1,14 +1,14 @@
 # Version Information
 
 ## adagio
-- **Cordelia**
-- **Version:** v3.2.4
+- **Miranda**
+- **Version:** v3.3.0
 
 ## Submodules
 
 ### tempo
 - **Path:** tempo/
-- **Version:** cordelia-01-9-ga7ecd35a
-- **Branch:** devs-iris
-- **Fork Commit:** a7ecd35a
-- **Fork Date:** 2026-09-05
+- **Version:** cordelia-01-12-gbc157f0a
+- **Branch:** devs
+- **Fork Commit:** bc157f0a
+- **Fork Date:** 2026-12-17

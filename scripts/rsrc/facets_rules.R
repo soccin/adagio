@@ -48,6 +48,29 @@ facets_sample_pass <- function(facets_qc, dipLogR, manual_dipLogR = FALSE) {
     dplyr::coalesce(abs(dipLogR) < max_abs_diplogr, FALSE)
 }
 
+#' Pairs of one of the project's FACETS pair lists
+#'
+#' The lists are CSV files in out/<PID>/runlog with three columns,
+#' TUMOR_ID, NORMAL_ID and one value. read_manual_diplogr() and
+#' read_unmatched_normal() name the file; this reads it.
+#'
+#' @param csv_name File name of the list, e.g. "facets_dipLogR.csv"
+#' @param out_dir The Tempo output folder of the project
+#' @return Character vector of tumor_sample_id values ("<T>__<N>");
+#'   empty if the project has no such list
+read_facets_pair_list <- function(csv_name, out_dir = "out") {
+  csv_file <- fs::dir_ls(
+    out_dir, recurse = 2,
+    regexp = stringr::str_glue("/runlog/{stringr::str_escape(csv_name)}$")
+  )
+  if (length(csv_file) == 0) {
+    return(character(0))
+  }
+  readr::read_csv(csv_file, col_types = "ccc", show_col_types = FALSE) |>
+    dplyr::mutate(tumor_sample_id = stringr::str_c(TUMOR_ID, "__", NORMAL_ID)) |>
+    dplyr::pull(tumor_sample_id)
+}
+
 #' Pairs refit with a manual dipLogR
 #'
 #' bin/refitFacets.sh keeps every manual dipLogR of the project in
@@ -58,15 +81,24 @@ facets_sample_pass <- function(facets_qc, dipLogR, manual_dipLogR = FALSE) {
 #' @return Character vector of tumor_sample_id values ("<T>__<N>");
 #'   empty if no pair has a manual dipLogR
 read_manual_diplogr <- function(out_dir = "out") {
-  csv_file <- fs::dir_ls(
-    out_dir, recurse = 2, regexp = "/runlog/facets_dipLogR\\.csv$"
-  )
-  if (length(csv_file) == 0) {
-    return(character(0))
-  }
-  readr::read_csv(csv_file, col_types = "ccc", show_col_types = FALSE) |>
-    dplyr::mutate(tumor_sample_id = stringr::str_c(TUMOR_ID, "__", NORMAL_ID)) |>
-    dplyr::pull(tumor_sample_id)
+  read_facets_pair_list("facets_dipLogR.csv", out_dir)
+}
+
+#' Pairs listed as having a normal from another person
+#'
+#' bin/runTempoWESCohort.sh (--facets-unmatched) writes them to
+#' out/<PID>/runlog/facets_unmatched.csv (TUMOR_ID,NORMAL_ID,HET_THRESH)
+#' and passes the file to Tempo as --facetsUnmatched. For these pairs
+#' FACETS called heterozygous SNPs from the tumor. This is a label for
+#' the reports; it is not part of the sample rule. It is the analyst's
+#' list: a pair that is not listed can still have a normal from another
+#' person (scripts/checkFacetsNormals.R compares the list with Conpair).
+#'
+#' @param out_dir The Tempo output folder of the project
+#' @return Character vector of tumor_sample_id values ("<T>__<N>");
+#'   empty if no pair is listed
+read_unmatched_normal <- function(out_dir = "out") {
+  read_facets_pair_list("facets_unmatched.csv", out_dir)
 }
 
 #' Is a copy number segment focal?

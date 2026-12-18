@@ -1,16 +1,16 @@
 # Variant Calling Pipeline
 
-### Version 3.2.4
+### Version 3.3.0
 
 ## Overview
 
 Tumor/normal pairs were analyzed with the Tempo pipeline (Nextflow;
 Di Tommaso 2017, Ewels 2020), run through our wrapper, adagio. The code,
 including the exact Tempo version used, is at
-[https://github.com/soccin/adagio/releases/tag/v3.2.4](https://github.com/soccin/adagio/releases/tag/v3.2.4).
-Tempo was run from commit `a7ecd35` of
+[https://github.com/soccin/adagio/releases/tag/v3.3.0](https://github.com/soccin/adagio/releases/tag/v3.3.0).
+Tempo was run from commit `bc157f0` of
 [https://github.com/soccin/tempo](https://github.com/soccin/tempo)
-(branch `devs-iris`), a fork of
+(branch `devs`), a fork of
 [https://github.com/mskcc/tempo](https://github.com/mskcc/tempo).
 Reads were aligned to the GRCh37 reference with decoy sequences
 (b37 + decoy).
@@ -53,7 +53,12 @@ fit (cval 100 for WES, 1000 for WGS). A sample is used for copy number
 summaries if it passes FACETS QC or has `|dipLogR| < 0.5`. When review
 of a fit showed the wrong diploid baseline, FACETS was rerun for that
 pair with the dipLogR set by hand (the facets-suite `--dipLogR` option);
-these samples are always used.
+these samples are always used. For a tumor paired with a normal from
+another person, FACETS was run in its unmatched mode (`unmatched=TRUE`):
+heterozygous SNPs were those with a tumor allele fraction between
+`het.thresh` and 1 - `het.thresh` (0.05 unless stated otherwise) at a
+tumor depth of at least 50, and the normal was used for the read depth
+ratio only.
 
 **Structural variants (WGS only).** SVs were called with Delly, Manta,
 SvABA and BRASS, merged, and annotated with iAnnotateSV.

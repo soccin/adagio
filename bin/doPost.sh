@@ -48,6 +48,16 @@ run_step() {
     done < <(grep "^WARNING" "$STEP_LOG" || true)
 }
 
+# A failed FACETS refit (bin/refitFacets.sh) can leave out/ broken; it
+# writes runlog/refit_FAILED.txt, which a later refit that succeeds removes
+STEP="check for a failed FACETS refit"
+for REFIT_FAILED in out/*/runlog/refit_FAILED.txt; do
+    if [ -e "$REFIT_FAILED" ]; then
+        cat "$REFIT_FAILED" | tee "$STEP_LOG"
+        exit 1
+    fi
+done
+
 STEP="copy pipeline_info"
 mkdir -p post/pipeline_info
 
@@ -99,6 +109,12 @@ cp $(find out -name '*purity.CNCF.png') post/plots/facets
 
 run_step Rscript $RDIR/scripts/reportFacets01.R
 
+# The FACETS unmatched list against Conpair concordance: a WARNING for a
+# pair that is discordant and not listed, or listed and concordant, or
+# that could not be checked. The list is an exome option, so the advice
+# for a discordant pair depends on the assay
+run_step Rscript $RDIR/scripts/checkFacetsNormals.R $ASSAY
+
 if [ "$ASSAY" == "genome" ]; then
     # Combined SV/SNV/CNV report, needs the SV calls so WGS only
     run_step Rscript $RDIR/scripts/reportAll.R
@@ -121,9 +137,22 @@ GURL=$(git --git-dir=$RDIR/.git --work-tree=$RDIR config --get remote.origin.url
 
 cp out/*/runlog/cmd.sh.log post/pipeline_info
 
-# Pairs refit with a manual dipLogR (bin/refitFacets.sh), if any
-cp out/*/runlog/facets_dipLogR.csv post/pipeline_info 2>/dev/null || true
+# The project's FACETS pair lists, if any: pairs refit with a manual
+# dipLogR (bin/refitFacets.sh) and pairs whose normal is from another
+# person (--facets-unmatched). A copy left in post/ by an earlier run of
+# this project folder is removed first, so that a run with no list does
+# not deliver an old one
+STEP="copy the FACETS pair lists"
+for PAIR_LIST in facets_dipLogR.csv facets_unmatched.csv; do
+    rm -f post/pipeline_info/$PAIR_LIST
+    for LIST_FILE in out/*/runlog/$PAIR_LIST; do
+        if [ -e "$LIST_FILE" ]; then
+            cp "$LIST_FILE" post/pipeline_info
+        fi
+    done
+done
 
+STEP="write version.txt"
 cat <<-END_VERSION > $CMD_LOG
 DATE: $(date)
 SDIR: $RDIR

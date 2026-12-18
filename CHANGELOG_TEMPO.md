@@ -1,8 +1,20 @@
 # CHANGELOG - Tempo Submodule
 
-This changelog documents all changes to the tempo submodule from commit `00eb724` to `a7ecd35a` (26 commits total).
+This changelog documents all changes to the tempo submodule from commit `00eb724` to `bc157f0a` (29 commits total).
 
-## adagio Unreleased (v3.3.0)
+## adagio v3.3.0 (2026-12-17)
+
+Tempo moves from `a7ecd35a` to `bc157f0a` (3 commits: `c71c1adf`,
+`3929c69b`, `bc157f0a`); `git describe` gives `cordelia-01-12-gbc157f0a`.
+This change to FACETS is why adagio starts a new codename, Miranda. No
+tempo tag is made for it yet.
+
+The development branch is now `devs`. It has every commit of `devs-iris`
+and `devs/iris`, which were deleted from `soccin/tempo` on 2026-12-17,
+and the two feature branches below. `git submodule update --remote` in
+adagio v3.2.4 or older fails, because its `.gitmodules` names a deleted
+branch; a normal clone or `git submodule update --init` still works.
+A tempo clone made before this needs `git fetch --prune`.
 
 Branch `feat/facets-diplogr-01` from `a7ecd35a`: refit FACETS with a
 manual dipLogR.
@@ -20,6 +32,38 @@ manual dipLogR.
   `-resume`. The script block is unchanged, so `DoFacets` stays cached.
 - `modules/function/facets_diplogr.nf`: reads and checks the CSV.
 - `conf/containers.config`: `DoFacetsRefit` container.
+
+Branch `feat/facets-unmatched-01` from `feat/facets-diplogr-01`: FACETS
+unmatched mode for pairs whose normal is from another person.
+
+- New param `facetsUnmatched` (default `false`): a CSV
+  `TUMOR_ID,NORMAL_ID,HET_THRESH` of such pairs.
+- New script `containers/facets-suite-preview-htstools/run-facets-wrapper-tempo.R`:
+  the image's `run-facets-wrapper.R` (facetsSuite 2.0.8) with two added
+  options, `--unmatched` and `--het-thresh`, which it passes to
+  `facets::preProcSample`. In unmatched mode it rewrites the
+  `# unmatched =` line of the legacy `.out` files as
+  `# unmatched = TRUE, het.thresh <value>`; it adds no line, because
+  `create_metadata_file.py` (`MetaDataParser`) reads purity and ploidy
+  from the `.out` file by line number. The image is not
+  changed or rebuilt; the script is run inside it from the
+  `custom_scripts` folder. Every difference from the image's wrapper
+  has a comment that starts with `Tempo:`. The script has its own copy
+  of `facetsSuite::run_facets` (2.0.8) and stops if the installed
+  facetsSuite is another version.
+- `DoFacets.nf`, `DoFacetsRefit.nf`: the input tuple gains
+  `val(hetThresh)` (`""` for a matched pair); both run
+  `run-facets-wrapper-tempo.R`, with `--unmatched --het-thresh` when a
+  threshold is given. One fit per pair; no new process. The script
+  block of `DoFacets` changed, so its cache from earlier runs is not
+  reused.
+- `facets_wf.nf`: adds each pair's threshold to the inputs of `DoFacets`
+  and `DoFacetsRefit`. The run stops if a listed pair is not in the run.
+- `modules/function/facets_diplogr.nf`: `facetsUnmatchedMap()` reads and
+  checks the CSV (threshold above 0 and below 0.5, not 0.25, which
+  facets replaces by 0.10); `facetsHetThresh()`. Its comments give the
+  CSV format, the het SNP rule (tumor depth of at least 50 included) and
+  how the threshold relates to tumor purity.
 
 ## adagio v3.2.4 (2026-11-29)
 
