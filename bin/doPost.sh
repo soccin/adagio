@@ -95,11 +95,16 @@ if [ "$ASSAY" == "exome" ]; then
 fi
 
 # Genome QC against fixed limits (scripts/qcWGSReportV1.R). It reads the
-# Picard files of the Map stage, found from the BAM paths of the run's
-# mapping file. A missing file stops this script: the project cannot be
-# delivered as it is.
+# Picard files of the Map stage: first from Map/out/metrics of the project
+# folder, if there is one (bin/deliver.sh delivers the same folder), then
+# from the folders found from the BAM paths of the run's mapping file. A
+# missing file stops this script: the project cannot be delivered as it is.
 if [ "$ASSAY" == "genome" ]; then
-    run_step Rscript $RDIR/scripts/qcWGSReportV1.R
+    METRICS_OPT=()
+    if [ -d "Map/out/metrics" ]; then
+        METRICS_OPT=(--metrics=Map/out/metrics)
+    fi
+    run_step Rscript $RDIR/scripts/qcWGSReportV1.R "${METRICS_OPT[@]+"${METRICS_OPT[@]}"}"
     run_step Rscript $RDIR/scripts/reportSV01.R
 fi
 
