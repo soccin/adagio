@@ -1,4 +1,4 @@
-# BIC Variant Pipeline (v3.3.0): Whole-Genome Results
+# BIC Variant Pipeline (v3.3.1): Whole-Genome Results
 
 ## Introduction
 
@@ -24,10 +24,10 @@ pair.
 <delivery folder>
 ├── post
 │   ├── reports
-│   │   ├── Proj_<no>_SNV_Report01_v5.xlsx
+│   │   ├── Proj_<no>_SNV_Report01_v6.xlsx
 │   │   ├── Proj_<no>_facets_v6.xlsx
 │   │   ├── Proj_<no>_SV_Report01_v8.xlsx
-│   │   ├── Proj_<no>_All_Report01_v3.xlsx
+│   │   ├── Proj_<no>_All_Report01_v4.xlsx
 │   │   └── DESCRIPTION_ALL_REPORT.md
 │   ├── qc
 │   │   ├── Proj_<no>_qcWGSRpt_v1_summary.pdf
@@ -122,7 +122,7 @@ them, please contact us.
   (`SVFreq`), every call ranked by an evidence score (`SVEvents`), and a
   description of every column (`ColDescriptions`). If no SVs were
   called, `README_NoSVs.txt` is written instead.
-- `Proj_<no>_All_Report01_v3.xlsx`: SVs, mutations and focal copy number
+- `Proj_<no>_All_Report01_v4.xlsx`: SVs, mutations and focal copy number
   changes combined by sample and by gene. `DESCRIPTION_ALL_REPORT.md`
   explains it.
 

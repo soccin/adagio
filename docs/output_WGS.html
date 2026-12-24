@@ -28,8 +28,8 @@
 <header id="title-block-header">
 <h1 class="title">Whole-Genome Variant Output</h1>
 </header>
-<h1 id="bic-variant-pipeline-v3.3.0-whole-genome-results">BIC Variant
-Pipeline (v3.3.0): Whole-Genome Results</h1>
+<h1 id="bic-variant-pipeline-v3.3.1-whole-genome-results">BIC Variant
+Pipeline (v3.3.1): Whole-Genome Results</h1>
 <h2 id="introduction">Introduction</h2>
 <p>The <code>tempo</code> folder holds the output of the Tempo pipeline
 as it was produced. The <code>post</code> folder holds reports we build
@@ -50,10 +50,10 @@ tumor/normal pair.</p>
 <pre><code>&lt;delivery folder&gt;
 ├── post
 │   ├── reports
-│   │   ├── Proj_&lt;no&gt;_SNV_Report01_v5.xlsx
+│   │   ├── Proj_&lt;no&gt;_SNV_Report01_v6.xlsx
 │   │   ├── Proj_&lt;no&gt;_facets_v6.xlsx
 │   │   ├── Proj_&lt;no&gt;_SV_Report01_v8.xlsx
-│   │   ├── Proj_&lt;no&gt;_All_Report01_v3.xlsx
+│   │   ├── Proj_&lt;no&gt;_All_Report01_v4.xlsx
 │   │   └── DESCRIPTION_ALL_REPORT.md
 │   ├── qc
 │   │   ├── Proj_&lt;no&gt;_qcWGSRpt_v1_summary.pdf
@@ -153,7 +153,7 @@ in more than one tumor (<code>SVFreq</code>), every call ranked by an
 evidence score (<code>SVEvents</code>), and a description of every
 column (<code>ColDescriptions</code>). If no SVs were called,
 <code>README_NoSVs.txt</code> is written instead.</li>
-<li><code>Proj_&lt;no&gt;_All_Report01_v3.xlsx</code>: SVs, mutations
+<li><code>Proj_&lt;no&gt;_All_Report01_v4.xlsx</code>: SVs, mutations
 and focal copy number changes combined by sample and by gene.
 <code>DESCRIPTION_ALL_REPORT.md</code> explains it.</li>
 </ul>
@@ -214,8 +214,8 @@ The mutation and copy number reports are in <code>post/reports</code>,
 the QC reports in <code>post/qc</code>, the FACETS plots and segment
 files in <code>post/plots/facets</code>, and this document in
 <code>post/docs</code>.</p>
-<h2 id="snv-report-postreportsproj_no_snv_report01_v5.xlsx">SNV Report
-(<code>post/reports/Proj_&lt;no&gt;_SNV_Report01_v5.xlsx</code>)</h2>
+<h2 id="snv-report-postreportsproj_no_snv_report01_v6.xlsx">SNV Report
+(<code>post/reports/Proj_&lt;no&gt;_SNV_Report01_v6.xlsx</code>)</h2>
 <p>Somatic mutations from Tempo’s filtered cohort MAF
 (<code>mut_somatic.maf</code>).</p>
 <p><strong>Sample Data.</strong> One row per tumor:</p>
@@ -245,7 +245,9 @@ can be given for exome projects only, so the column is FALSE for every
 pair of a whole-genome project.</li>
 <li><code>NonSyn Mutation Count</code>: mutations in the Mutations
 sheet, not counting the TERT promoter mutations added back (see below).
-Blank for a tumor with none.</li>
+It can include splice region and splice site variants kept for their
+OncoKB label (see Mutations below), synonymous ones included. Blank for
+a tumor with none.</li>
 </ul>
 <p>A sample passes the FACETS check if <code>manual_dipLogR</code> is
 TRUE, <code>facets_qc</code> is TRUE, or
@@ -291,15 +293,28 @@ than one sample has mutations.</p>
 protein: those with a protein change (<code>HGVSp_Short</code>) that is
 not synonymous. This keeps missense, nonsense, frameshift, in-frame
 indel and splice site mutations and drops silent, intronic, UTR and
-intergenic ones. TERT promoter mutations are the exception: they are
-always kept. Tempo’s filters (for example the repeat filter) often
-remove them, so the report adds back TERT promoter calls that Tempo
-filtered out. Columns:</p>
+intergenic ones. There are two exceptions:</p>
+<ul>
+<li>TERT promoter mutations are always kept. Tempo’s filters (for
+example the repeat filter) often remove them, so the report adds back
+TERT promoter calls that Tempo filtered out.</li>
+<li>A splice region or splice site variant (<code>Type</code> is
+<code>Splice_Region</code> or <code>Splice_Site</code>) with no protein
+change, or a synonymous one, is kept when <code>oncogenic</code> has an
+oncogenic label: <code>Oncogenic</code>, <code>Likely Oncogenic</code>,
+<code>Predicted Oncogenic</code> or <code>Resistance</code>. One without
+such a label is not in this sheet; it is still in the MAF.</li>
+</ul>
+<p>Columns:</p>
 <ul>
 <li><code>Sample</code>, <code>Gene</code>, <code>Type</code> (variant
-class), <code>dbSNP_RS</code>, <code>Alteration</code> (protein
-change).</li>
-<li><code>oncogenic</code>: OncoKB annotation.</li>
+class), <code>dbSNP_RS</code>, <code>Alteration</code> (protein change;
+blank for a variant with none), <code>HGVSc</code> (coding change).</li>
+<li><code>oncogenic</code>: OncoKB annotation. For a splice region
+variant with no protein change, or a synonymous one, the label comes
+from the gene and the type of variant. OncoKB was not given the position
+of the variant, so the label does not show that the variant changes
+splicing; its effect on splicing is not known.</li>
 <li><code>VAF</code>, <code>t_depth</code>, <code>t_alt_count</code>:
 tumor allele frequency, depth and alt read count.</li>
 <li><code>n_depth</code>, <code>n_alt_count</code>,

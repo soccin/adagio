@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Adagio** is a somatic/germline variant calling pipeline wrapper around [Tempo](https://github.com/mskcc/tempo), a Nextflow DSL2 pipeline for tumor-normal WGS/WES analysis. It wraps Tempo with cluster-aware run scripts, custom R post-processing reports, and delivery tooling for MSK BIC.
 
-- Current version: **v3.3.0** (Miranda). Cordelia was v3.0.0 to v3.2.4;
+- Current version: **v3.3.1** (Miranda). Cordelia was v3.0.0 to v3.2.4;
   the new codename marks the change to Tempo's FACETS step
 - Tempo submodule at `tempo/` (branch `devs`, commit `bc157f0a`)
 - Runs on **IRIS** (SLURM) only — see [HPC clusters](#hpc-clusters) for the
@@ -71,7 +71,7 @@ writes the Picard files.
 | `report01.R <ASSAY>` | Main somatic mutation Excel report |
 | `qcReport01.R <ASSAY>` | FACETS QC report (`post/qc/Proj_<no>_facetsQCRpt_v2.xlsx`) and `facetsFailedSamples`. No QC PDF for either assay (the argument is not used): it removes a `Proj_<no>_qcRpt01.pdf` left by an earlier run |
 | `qcWESReportV1.R` | Exomes only: QC against the QC background database (`qcdb/`), `Proj_<no>_qcWESRpt_v1_{summary,samples}.pdf` and `_flagged.xlsx` in `post/qc`, and the internal R&D report `_full.pdf` in `out/<PROJECT_ID>/post/qc` (not delivered: `deliver.sh` excludes it); needs the Picard files in `out/<PROJECT_ID>/post/qc`. One sequencer technology: every file. NovaSeq X and NovaSeq 6000 pairs: the samples PDF only, each pair against its own technology. No background (target other than `idt_v2`, unknown sequencer): a WARNING, no report, exit 0; the delivery then has no QC PDF. Fatal, so `doPost.sh` fails and the project cannot be delivered: a sample with no fastp files, a sample with lanes on two technologies, a pair whose tumor and normal differ in technology, unknown-technology samples among known ones, or a missing Picard file. Removes its own earlier outputs first. See its header |
-| `qcWGSReportV1.R` | Genomes only: QC against fixed limits (no QC background for genomes), `Proj_<no>_qcWGSRpt_v1_{summary,samples}.pdf` and `_metrics.xlsx` in `post/qc`. Limits in `rsrc/qc_wgs_metrics.R`: wgsTriage's for the Picard metrics, the exome report's for Conpair, coverage floors 80x tumor and 30x normal (`--coverage=T,N`); each metric judged on its own. Reads the Map stage's Picard files, `<MapDir>/out/metrics/<SAMPLE>/<SAMPLE>.{wgs,asm,ism}.txt`, MapDir being the BAM path (run's BAM mapping file) before `/sbam/`, so a normal from another project is found there; `--metrics=DIR` names folders to look in first. Fatal, so `doPost.sh` fails: a sample not in the BAM mapping file or missing one of the three Picard files. Removes its own earlier outputs and the old `WGSStats_v1` files first. See its header |
+| `qcWGSReportV1.R` | Genomes only: QC against fixed limits (no QC background for genomes), `Proj_<no>_qcWGSRpt_v1_{summary,samples}.pdf` and `_metrics.xlsx` in `post/qc`. Limits in `rsrc/qc_wgs_metrics.R`: wgsTriage's for the Picard metrics, the exome report's for Conpair, coverage floors 80x tumor and 30x normal (`--coverage=T,N`); each metric judged on its own. Reads the Map stage's Picard files, `<MapDir>/out/metrics/<SAMPLE>/<SAMPLE>.{wgs,asm,ism}.txt`, MapDir being the BAM path (run's BAM mapping file) before `/sbam/`, so a normal from another project is found there; `--metrics=DIR` names folders to look in first, and `doPost.sh` passes `Map/out/metrics` when the project folder has it. Fatal, so `doPost.sh` fails: a sample not in the BAM mapping file or missing one of the three Picard files. Removes its own earlier outputs and the old `WGSStats_v1` files first. See its header |
 | `reportFacets01.R` | Copy number / Facets report |
 | `reportSV01.R` | Somatic SV report (WGS only) |
 | `reportAll.R` | Combined SV/SNV/CNV report (WGS only) |
@@ -101,7 +101,7 @@ link the PDF on GitHub at the run's release tag; `doPost.sh` copies
 both into `post/docs`); rerun it after editing any of the three `.md`
 files. Text that holds for both assays
 goes in `output.md`. The docs name the reports with their version
-numbers (SNV v5, FACETS v6, SV v8, All v3, `qcWESRpt_v1`, `qcWGSRpt_v1`,
+numbers (SNV v6, FACETS v6, SV v8, All v4, `qcWESRpt_v1`, `qcWGSRpt_v1`,
 `facetsQCRpt_v2`), so update them when one of those versions changes.
 The email templates (`assets/delivery_email_WES.txt`,
 `delivery_email_WGS.txt`) are kept brief: they list folders, not files,
@@ -133,6 +133,12 @@ Shared R utilities in `scripts/rsrc/`:
   `unmatched_normal` report column; not part of the sample rule), both
   through `read_facets_pair_list()`; run `test_facets_rules.R` after
   changing it (its list fixtures are in `rsrc/test_data/facets_rules`)
+- `snv_rules.R` — the only definition of which variants go in the
+  Mutations sheet of `report01.R` and count as SNVs in `reportAll.R`
+  (`is_reported_snv()`: a non-synonymous protein change, a TERT
+  promoter mutation, or a splice region or splice site variant with an
+  OncoKB oncogenic label); run `test_snv_rules.R` after changing it.
+  `reportGerm01.R` does not use it and has its own filter
 - `xlsx_report.R` (openxlsx2), `xlsx_legacy.R` (openxlsx),
   `xlsx_defaults.R` — Excel writers and display defaults (zoom, window size)
 - `nf-reports/` — trace parsing for `nfTraceReport.R`

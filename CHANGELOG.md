@@ -1,5 +1,59 @@
 # Changelog
 
+## v3.3.1 [2026-12-23] - Miranda Patch: Oncogenic Splice Variants in the SNV Report
+
+Patch release. Changes the SNV and All reports, and where `doPost.sh`
+looks for the genome QC files. The tempo submodule is unchanged at
+`bc157f0a` (branch `devs`).
+
+### Added
+- `scripts/rsrc/snv_rules.R`: `is_reported_snv()`, the only definition
+  of which variants go in the Mutations sheet of the SNV report and
+  count as SNVs in the All report, where `report01.R` and `reportAll.R`
+  each had a copy. Tested by `scripts/rsrc/test_snv_rules.R`.
+- `HGVSc` column (coding change) in the Mutations sheet, after
+  `Alteration`, which is blank for a variant with no protein change.
+
+### Changed
+- Report versions go up: `*_SNV_Report01_v6.xlsx` (was v5),
+  `*_All_Report01_v4.xlsx` (was v3).
+- `NonSyn Mutation Count` (SNV report) and `NumSNV` (All report)
+  include the added splice variants. A `Splice_Region` variant is not
+  counted in `NumSNV_LoF`, because its effect on splicing is not known.
+- `doPost.sh` (genomes) passes `--metrics=Map/out/metrics` to
+  `qcWGSReportV1.R` when the project folder has that folder, so its
+  Picard files are read first. Files not found there are still looked up
+  from the BAM paths of the run's mapping file [`2913555`]
+- Docs: the new rule, the `HGVSc` column and what the OncoKB label of a
+  splice region variant means (`docs/output.md`, `methods.md`,
+  `DESCRIPTION_ALL_REPORT.md`), the report versions, and `CLAUDE.md`.
+
+### Fixed
+- The SNV and All reports dropped splice region variants that OncoKB
+  labels oncogenic, because they are synonymous or have no
+  `HGVSp_Short`. A `Splice_Region` or `Splice_Site` variant whose
+  `oncogenic` is `Oncogenic`, `Likely Oncogenic`, `Predicted Oncogenic`
+  or `Resistance` is now kept. Everything the reports kept before is
+  still kept.
+
+### Known limits
+- A splice variant with no protein change and no oncogenic label is
+  still left out of the report. It remains in the MAF.
+- A labeled TERT `5'UTR` variant is still left out. The annotator
+  labels TERT `5'Flank` and `5'UTR` rows as promoter mutations, but the
+  report rule keeps only `5'Flank`, as before.
+- The OncoKB annotator stores its answers by gene, protein change and
+  tumor type, so within one MAF every variant of a gene with no protein
+  change gets the answer of the first one. A splice region variant can
+  therefore lack its label and be left out. In whole-genome MAFs this
+  is expected to be common, since an intronic or flank variant of the
+  same gene usually comes first. The fix belongs in the Tempo
+  annotation step (#43). The reverse error, an intronic, UTR or flank
+  variant with an oncogenic label it should not have, is why the rule is
+  limited to the two splice classes.
+
+See `docs/releases/CHANGE_REPORT_v3.3.1.md` for the full release narrative.
+
 ## v3.3.0 [2026-12-17] - Miranda: FACETS Refit and Unmatched Normals, Genome QC Report
 
 Minor release and the first of the Miranda line; Cordelia ran from

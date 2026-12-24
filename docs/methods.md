@@ -1,13 +1,13 @@
 # Variant Calling Pipeline
 
-### Version 3.3.0
+### Version 3.3.1
 
 ## Overview
 
 Tumor/normal pairs were analyzed with the Tempo pipeline (Nextflow;
 Di Tommaso 2017, Ewels 2020), run through our wrapper, adagio. The code,
 including the exact Tempo version used, is at
-[https://github.com/soccin/adagio/releases/tag/v3.3.0](https://github.com/soccin/adagio/releases/tag/v3.3.0).
+[https://github.com/soccin/adagio/releases/tag/v3.3.1](https://github.com/soccin/adagio/releases/tag/v3.3.1).
 Tempo was run from commit `bc157f0` of
 [https://github.com/soccin/tempo](https://github.com/soccin/tempo)
 (branch `devs`), a fork of
@@ -99,8 +99,10 @@ and checked against the tumor and the reported sex.
 
 **Reports.** Custom R scripts in adagio build the delivered reports. The
 SNV report keeps mutations that change the protein (a non-synonymous
-`HGVSp_Short`) plus TERT promoter mutations, which are added back if
-Tempo filtered them.
+`HGVSp_Short`), splice region and splice site variants that are
+synonymous or have no protein change if OncoKB labels them oncogenic,
+and TERT promoter mutations, which are added back if Tempo filtered
+them.
 
 ## References
 

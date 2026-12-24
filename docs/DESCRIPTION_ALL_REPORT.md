@@ -15,8 +15,10 @@ is for seeing which samples and which genes carry the most events.
   uncertain meaning, and they would otherwise swamp the tables.
 - **SNV**: a somatic mutation that changes the protein (missense,
   nonsense, frameshift, splice site, and so on). Silent and non-coding
-  mutations are not counted. TERT promoter mutations are the one
-  exception and are counted.
+  mutations are not counted, with two exceptions: TERT promoter
+  mutations, and splice region or splice site variants that OncoKB
+  labels as oncogenic. A splice region variant is not counted as
+  loss-of-function, because its effect on splicing is not known.
 - **CNV**: a focal copy number change from FACETS. A call is focal when it
   sits on a segment 1 Mb or shorter, the same definition the FACETS
   report uses. Only calls with a FACETS filter of PASS or RESCUE are

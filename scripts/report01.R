@@ -9,6 +9,7 @@ source(file.path(SDIR,"get_cluster_name.R"))
 source(file.path(SDIR,"rsrc/facets_rules.R"))
 source(file.path(SDIR,"rsrc/read_pairing.R"))
 source(file.path(SDIR,"rsrc/check_pairs.R"))
+source(file.path(SDIR,"rsrc/snv_rules.R"))
 CLUSTER=get_cluster_name()
 cat("CLUSTER =",CLUSTER,"\n\n")
 
@@ -95,7 +96,7 @@ mafToReportTbl=function(maf) {
         mutate(GPos=paste0(Chromosome,":",Start_Position,"-",End_Position)) %>%
         select(
             Sample=Tumor_Sample_Barcode,Gene=Hugo_Symbol,Type=Variant_Classification,
-            dbSNP_RS,Alteration=HGVSp_Short,oncogenic,
+            dbSNP_RS,Alteration=HGVSp_Short,HGVSc,oncogenic,
             VAF=t_var_freq,t_depth,t_alt_count,
             n_depth,n_alt_count,
             Normal_Sample=Matched_Norm_Sample_Barcode,
@@ -109,7 +110,7 @@ mafToReportTbl=function(maf) {
 
 tbl1=maf %>%
     mafToReportTbl %>%
-    filter((!is.na(Alteration) & !grepl("=$",Alteration)) | (Gene=="TERT" & Type=="5'Flank")) %>%
+    filter(is_reported_snv(Gene,Type,Alteration,oncogenic)) %>%
     arrange(Gene,Sample)
 
 #
@@ -215,7 +216,7 @@ writeDataTable(wb,sheet="Mutations",tblMutations,tableStyle="none",withFilter=F)
 addStyle(wb,sheet="Mutations",cols=1:ncol(tblMutations),row=1,style=styleHeader,gridExpand=T)
 setColWidths(wb,sheet="Mutations",cols=1:ncol(tblMutations),widths="auto")
 setColWidths(wb,sheet="Mutations",cols=1,widths=12)
-setColWidths(wb,sheet="Mutations",cols=5:6,widths=14)
+setColWidths(wb,sheet="Mutations",cols=5:7,widths=14)
 
 #
 # Sheet 4 - MissingPairs, only when a pair has no SNV output
@@ -231,7 +232,7 @@ projNo <- fs::dir_ls("out") %>% grep("/metrics",.,invert=T,value=T) %>% basename
 if(!grepl("^Proj_",projNo)) {
   projNo=cc("Proj",projNo)
 }
-rFile=cc(projNo,"SNV_Report01","v5.xlsx")
+rFile=cc(projNo,"SNV_Report01","v6.xlsx")
 rDir="post/reports"
 fs::dir_create(rDir)
 
