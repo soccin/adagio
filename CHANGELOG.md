@@ -40,8 +40,8 @@
   therefore lack its label and be left out. In whole-genome MAFs this
   is expected to be common, since an intronic or flank variant of the
   same gene usually comes first. The fix belongs in the Tempo
-  annotation step. The reverse error, an intronic, UTR or flank variant
-  with an oncogenic label it should not have, is why the rule is
+  annotation step (#43). The reverse error, an intronic, UTR or flank
+  variant with an oncogenic label it should not have, is why the rule is
   limited to the two splice classes.
 
 ## v3.3.0 [2026-12-17] - Miranda: FACETS Refit and Unmatched Normals, Genome QC Report
