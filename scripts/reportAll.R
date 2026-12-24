@@ -18,8 +18,9 @@
 # Event definitions (parameters below):
 #   SV   a call in the .final.bedpe files; same-chromosome calls with the two
 #        breakpoints closer than min_intra_chr_mb are dropped everywhere
-#   SNV  a non-synonymous mutation in the cohort MAF, as in report01.R,
-#        including the TERT promoter rescue from the unfiltered MAFs
+#   SNV  a mutation of the Mutations sheet of the SNV report (report01.R):
+#        a cohort MAF row that passes the rule in rsrc/snv_rules.R, or a
+#        TERT promoter mutation rescued from the unfiltered MAFs
 #   CNV  a FACETS gene-level call with filter PASS or RESCUE on a focal
 #        segment, on an autosome, from a sample that passes the FACETS
 #        sample rule. Both rules are defined in rsrc/facets_rules.R and
@@ -27,13 +28,14 @@
 #
 # Output: post/reports/Proj_<no>_All_Report01_<VERSION>.xlsx
 
-VERSION <- "v3"
+VERSION <- "v4"
 PROOT <- get_script_dir()
 source(file.path(PROOT, "rsrc/read_tempo_sv.R"))
 source(file.path(PROOT, "rsrc/add_sv_scores.R"))
 source(file.path(PROOT, "rsrc/read_pairing.R"))
 source(file.path(PROOT, "rsrc/xlsx_report.R"))
 source(file.path(PROOT, "rsrc/facets_rules.R"))
+source(file.path(PROOT, "rsrc/snv_rules.R"))
 
 suppressPackageStartupMessages(require(tidyverse))
 
@@ -193,9 +195,11 @@ sv_genes <- sv_events |>
 
 # Point mutations
 # ===============
-# Same rows as the Mutations sheet of the SNV report: non-synonymous
-# mutations of the cohort MAF plus TERT promoter (5'Flank) mutations rescued
-# from the unfiltered per-pair MAFs, which Tempo's filters usually remove.
+# Same rows as the Mutations sheet of the SNV report: mutations of the
+# cohort MAF that pass the rule in rsrc/snv_rules.R (non-synonymous, TERT
+# promoter, or splice region and splice site variants with an OncoKB
+# oncogenic label), plus TERT promoter (5'Flank) mutations rescued from the
+# unfiltered per-pair MAFs, which Tempo's filters usually remove.
 
 #' Read a Tempo MAF as character columns
 #'
@@ -218,19 +222,17 @@ read_maf_chr <- function(path) {
 #' Keep the mutations the reports count
 #'
 #' @param maf MAF tibble
-#' @return Tibble with Sample, Gene, Class, Alteration, is_lof
+#' @return Tibble with Sample, Gene, Class, Alteration, oncogenic, is_lof
 non_synonymous <- function(maf) {
   maf |>
     select(
       Sample = Tumor_Sample_Barcode,
       Gene = Hugo_Symbol,
       Class = Variant_Classification,
-      Alteration = HGVSp_Short
+      Alteration = HGVSp_Short,
+      oncogenic
     ) |>
-    filter(
-      (!is.na(Alteration) & !str_detect(Alteration, "=$")) |
-        (Gene == "TERT" & Class == "5'Flank")
-    ) |>
+    filter(is_reported_snv(Gene, Class, Alteration, oncogenic)) |>
     mutate(is_lof = Class %in% lof_classes)
 }
 
@@ -247,7 +249,7 @@ tert_rescued <- fs::dir_ls("out", recurse = TRUE, regexp = "\\.somatic\\.unfilte
 snv_events <- bind_rows(snv_cohort, tert_rescued)
 
 message(
-  "SNV: ", nrow(snv_cohort), " non-synonymous mutations, ",
+  "SNV: ", nrow(snv_cohort), " mutations kept from the cohort MAF, ",
   nrow(tert_rescued), " TERT promoter mutations rescued"
 )
 
@@ -415,7 +417,7 @@ col_desc <- tribble(
   "SampleSummary", "TUMOR_ID", "Tumor sample id from the pairing file",
   "SampleSummary", "NORMAL_ID", "Matched normal sample id",
   "SampleSummary", "NumSV", str_glue("Somatic SV calls, excluding same-chromosome calls with breakpoints closer than {min_intra_chr_mb} Mb"),
-  "SampleSummary", "NumSNV", "Non-synonymous somatic mutations (the Mutations sheet of the SNV report, TERT promoter rescue included)",
+  "SampleSummary", "NumSNV", "Somatic mutations of the Mutations sheet of the SNV report: non-synonymous mutations, splice region and splice site variants with an OncoKB oncogenic label, and TERT promoter mutations (rescue included)",
   "SampleSummary", "NumSNV_LoF", str_glue("Of NumSNV, loss-of-function classes: {str_c(lof_classes, collapse = ', ')}"),
   "SampleSummary", "NumCNV", str_glue("Focal copy number segments: FACETS filter PASS or RESCUE, segment of {max_focal_seg_length / 1e6} Mb or shorter, autosomes, with a gain, loss or cnLOH state. Blank when the sample fails the FACETS gate"),
   "SampleSummary", "NumCNVGenes", "Genes on the NumCNV segments",
@@ -434,7 +436,7 @@ col_desc <- tribble(
   "GeneRanking", "Tumors", "Tumors with an SV, SNV or CNV event in the gene, each tumor counted once",
   "GeneRanking", "Pct", str_glue("Tumors as a fraction of the {n_tumors} tumors in the pairing file"),
   "GeneRanking", "SV", "Tumors with an SV breakpoint annotated to the gene",
-  "GeneRanking", "SNV", "Tumors with a non-synonymous mutation in the gene",
+  "GeneRanking", "SNV", "Tumors with such a mutation in the gene (see NumSNV)",
   "GeneRanking", "SNV_LoF", "Tumors with a loss-of-function mutation in the gene",
   "GeneRanking", "CNV", "Tumors with a focal CNV call in the gene (see NumCNV)",
   "GeneRanking", "Gain", "Tumors whose focal CNV call in the gene is a gain or amplification",
