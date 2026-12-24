@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 **Adagio** is a somatic/germline variant calling pipeline wrapper around [Tempo](https://github.com/mskcc/tempo), a Nextflow DSL2 pipeline for tumor-normal WGS/WES analysis. It wraps Tempo with cluster-aware run scripts, custom R post-processing reports, and delivery tooling for MSK BIC.
 
-- Current version: **v3.3.0** (Miranda). Cordelia was v3.0.0 to v3.2.4;
+- Current version: **v3.3.1** (Miranda). Cordelia was v3.0.0 to v3.2.4;
   the new codename marks the change to Tempo's FACETS step
 - Tempo submodule at `tempo/` (branch `devs`, commit `bc157f0a`)
 - Runs on **IRIS** (SLURM) only — see [HPC clusters](#hpc-clusters) for the

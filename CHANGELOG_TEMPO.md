@@ -2,6 +2,10 @@
 
 This changelog documents all changes to the tempo submodule from commit `00eb724` to `bc157f0a` (29 commits total).
 
+## adagio v3.3.1 (2026-12-23)
+
+No tempo change; still `bc157f0a` on `devs`.
+
 ## adagio v3.3.0 (2026-12-17)
 
 Tempo moves from `a7ecd35a` to `bc157f0a` (3 commits: `c71c1adf`,

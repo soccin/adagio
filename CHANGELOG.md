@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased - Splice variants with an oncogenic label in the SNV report
+## v3.3.1 [2026-12-23] - Miranda Patch: Oncogenic Splice Variants in the SNV Report
+
+Patch release. Changes the SNV and All reports only. The tempo submodule
+is unchanged at `bc157f0a` (branch `devs`).
 
 ### Added
 - `scripts/rsrc/snv_rules.R`: `is_reported_snv()`, the only definition
@@ -43,6 +46,8 @@
   annotation step (#43). The reverse error, an intronic, UTR or flank
   variant with an oncogenic label it should not have, is why the rule is
   limited to the two splice classes.
+
+See `docs/releases/CHANGE_REPORT_v3.3.1.md` for the full release narrative.
 
 ## v3.3.0 [2026-12-17] - Miranda: FACETS Refit and Unmatched Normals, Genome QC Report
 

@@ -1,4 +1,4 @@
-# BIC Variant Pipeline (v3.3.0): Whole-Genome Results
+# BIC Variant Pipeline (v3.3.1): Whole-Genome Results
 
 ## Introduction
 
