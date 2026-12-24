@@ -99,8 +99,10 @@ and checked against the tumor and the reported sex.
 
 **Reports.** Custom R scripts in adagio build the delivered reports. The
 SNV report keeps mutations that change the protein (a non-synonymous
-`HGVSp_Short`) plus TERT promoter mutations, which are added back if
-Tempo filtered them.
+`HGVSp_Short`), splice region and splice site variants that are
+synonymous or have no protein change if OncoKB labels them oncogenic,
+and TERT promoter mutations, which are added back if Tempo filtered
+them.
 
 ## References
 

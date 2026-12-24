@@ -11,7 +11,7 @@ number reports are in `post/reports`, the QC reports in `post/qc`, the
 FACETS plots and segment files in `post/plots/facets`, and this document
 in `post/docs`.
 
-## SNV Report (`post/reports/Proj_<no>_SNV_Report01_v5.xlsx`)
+## SNV Report (`post/reports/Proj_<no>_SNV_Report01_v6.xlsx`)
 
 Somatic mutations from Tempo's filtered cohort MAF (`mut_somatic.maf`).
 
@@ -38,7 +38,9 @@ Somatic mutations from Tempo's filtered cohort MAF (`mut_somatic.maf`).
   can be given for exome projects only, so the column is FALSE for
   every pair of a whole-genome project.
 - `NonSyn Mutation Count`: mutations in the Mutations sheet, not counting
-  the TERT promoter mutations added back (see below). Blank for a tumor
+  the TERT promoter mutations added back (see below). It can include
+  splice region and splice site variants kept for their OncoKB label
+  (see Mutations below), synonymous ones included. Blank for a tumor
   with none.
 
 A sample passes the FACETS check if `manual_dipLogR` is TRUE,
@@ -81,14 +83,28 @@ sample has mutations.
 **Mutations.** One row per mutation that changes the protein: those with
 a protein change (`HGVSp_Short`) that is not synonymous. This keeps
 missense, nonsense, frameshift, in-frame indel and splice site mutations
-and drops silent, intronic, UTR and intergenic ones. TERT promoter
-mutations are the exception: they are always kept. Tempo's filters (for
-example the repeat filter) often remove them, so the report adds back
-TERT promoter calls that Tempo filtered out. Columns:
+and drops silent, intronic, UTR and intergenic ones. There are two
+exceptions:
+
+- TERT promoter mutations are always kept. Tempo's filters (for example
+  the repeat filter) often remove them, so the report adds back TERT
+  promoter calls that Tempo filtered out.
+- A splice region or splice site variant (`Type` is `Splice_Region` or
+  `Splice_Site`) with no protein change, or a synonymous one, is kept
+  when `oncogenic` has an oncogenic label: `Oncogenic`,
+  `Likely Oncogenic`, `Predicted Oncogenic` or `Resistance`. One without
+  such a label is not in this sheet; it is still in the MAF.
+
+Columns:
 
 - `Sample`, `Gene`, `Type` (variant class), `dbSNP_RS`, `Alteration`
-  (protein change).
-- `oncogenic`: OncoKB annotation.
+  (protein change; blank for a variant with none), `HGVSc` (coding
+  change).
+- `oncogenic`: OncoKB annotation. For a splice region variant with no
+  protein change, or a synonymous one, the label comes from the gene and
+  the type of variant. OncoKB was not given the position of the variant,
+  so the label does not show that the variant changes splicing; its
+  effect on splicing is not known.
 - `VAF`, `t_depth`, `t_alt_count`: tumor allele frequency, depth and alt
   read count.
 - `n_depth`, `n_alt_count`, `Normal_Sample`: the same for the normal.

@@ -101,7 +101,7 @@ link the PDF on GitHub at the run's release tag; `doPost.sh` copies
 both into `post/docs`); rerun it after editing any of the three `.md`
 files. Text that holds for both assays
 goes in `output.md`. The docs name the reports with their version
-numbers (SNV v5, FACETS v6, SV v8, All v3, `qcWESRpt_v1`, `qcWGSRpt_v1`,
+numbers (SNV v6, FACETS v6, SV v8, All v4, `qcWESRpt_v1`, `qcWGSRpt_v1`,
 `facetsQCRpt_v2`), so update them when one of those versions changes.
 The email templates (`assets/delivery_email_WES.txt`,
 `delivery_email_WGS.txt`) are kept brief: they list folders, not files,
@@ -133,6 +133,12 @@ Shared R utilities in `scripts/rsrc/`:
   `unmatched_normal` report column; not part of the sample rule), both
   through `read_facets_pair_list()`; run `test_facets_rules.R` after
   changing it (its list fixtures are in `rsrc/test_data/facets_rules`)
+- `snv_rules.R` — the only definition of which variants go in the
+  Mutations sheet of `report01.R` and count as SNVs in `reportAll.R`
+  (`is_reported_snv()`: a non-synonymous protein change, a TERT
+  promoter mutation, or a splice region or splice site variant with an
+  OncoKB oncogenic label); run `test_snv_rules.R` after changing it.
+  `reportGerm01.R` does not use it and has its own filter
 - `xlsx_report.R` (openxlsx2), `xlsx_legacy.R` (openxlsx),
   `xlsx_defaults.R` — Excel writers and display defaults (zoom, window size)
 - `nf-reports/` — trace parsing for `nfTraceReport.R`
