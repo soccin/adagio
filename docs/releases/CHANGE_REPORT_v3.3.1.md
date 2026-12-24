@@ -6,9 +6,10 @@ Changes from v3.3.0 (2026-12-17) to v3.3.1 (2026-12-23).
 
 ## Overview
 
-v3.3.1 is a patch release on the **Miranda** line. It changes the SNV
-report and the All report only: splice region and splice site variants
-that OncoKB labels oncogenic are now kept. The tempo submodule is
+v3.3.1 is a patch release on the **Miranda** line. The SNV report and
+the All report now keep splice region and splice site variants that
+OncoKB labels oncogenic. For genomes, `doPost.sh` now looks for the QC
+files in the project's own Map folder first. The tempo submodule is
 unchanged at `bc157f0a` (branch `devs`).
 
 ---
@@ -41,13 +42,23 @@ when OncoKB labels it oncogenic.
 
 ---
 
-## 2. Tempo submodule
+## 2. Genome QC files from the project's Map folder (`2913555`)
+
+When the project folder has `Map/out/metrics`, `doPost.sh` passes
+`--metrics=Map/out/metrics` to `qcWGSReportV1.R`, which then reads the
+Picard files there first. Files not found there are still looked up from
+the BAM paths of the run's mapping file. Without the folder the report
+runs as before.
+
+---
+
+## 3. Tempo submodule
 
 No change: still `bc157f0a` on `devs`.
 
 ---
 
-## 3. Documentation (`97c7503`, `2f81d22`, `d04f854`)
+## 4. Documentation (`97c7503`, `2f81d22`, `d04f854`)
 
 - `docs/output.md`, `docs/methods.md`, `docs/DESCRIPTION_ALL_REPORT.md`:
   the new rule. `docs/output.md` also describes the `HGVSc` column and
@@ -57,7 +68,7 @@ No change: still `bc157f0a` on `devs`.
 
 ---
 
-## 4. Tested
+## 5. Tested
 
 - `scripts/rsrc/test_snv_rules.R` passes.
 - The six unfiltered MAFs of one exome project have the `HGVSc` and
@@ -67,12 +78,13 @@ No change: still `bc157f0a` on `devs`.
   Mutations sheet has 788 rows, one of them kept only by the new rule: a
   `Splice_Region` variant with no protein change, labeled
   `Likely Oncogenic`.
-- **Genome.** Not run. The new `reportAll.R` has not been tested on real
-  data.
+- **Genome.** Not run for this release: neither the new `reportAll.R`
+  nor the `Map/out/metrics` lookup of `doPost.sh` has a recorded test on
+  real data.
 
 ---
 
-## 5. Known issues
+## 6. Known issues
 
 New in the notes of this release:
 
@@ -92,11 +104,13 @@ New in the notes of this release:
   after v3.3.0; not changed here.
 
 The issues listed in `CHANGE_REPORT_v3.3.0.md` as open are not changed
-by this release.
+by this release, with one exception. A genome project whose BAMs were not
+made by our Map stage could not pass `doPost.sh` (#10). It can now give
+the Picard files in `Map/out/metrics/<SAMPLE>/` of the project folder.
 
 ---
 
-## 6. Upgrade notes
+## 7. Upgrade notes
 
 - No submodule change and no pipeline rerun is needed. To get the new
   reports for a finished run, rerun `doPost.sh`.

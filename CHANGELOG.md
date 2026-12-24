@@ -2,8 +2,9 @@
 
 ## v3.3.1 [2026-12-23] - Miranda Patch: Oncogenic Splice Variants in the SNV Report
 
-Patch release. Changes the SNV and All reports only. The tempo submodule
-is unchanged at `bc157f0a` (branch `devs`).
+Patch release. Changes the SNV and All reports, and where `doPost.sh`
+looks for the genome QC files. The tempo submodule is unchanged at
+`bc157f0a` (branch `devs`).
 
 ### Added
 - `scripts/rsrc/snv_rules.R`: `is_reported_snv()`, the only definition
@@ -19,6 +20,10 @@ is unchanged at `bc157f0a` (branch `devs`).
 - `NonSyn Mutation Count` (SNV report) and `NumSNV` (All report)
   include the added splice variants. A `Splice_Region` variant is not
   counted in `NumSNV_LoF`, because its effect on splicing is not known.
+- `doPost.sh` (genomes) passes `--metrics=Map/out/metrics` to
+  `qcWGSReportV1.R` when the project folder has that folder, so its
+  Picard files are read first. Files not found there are still looked up
+  from the BAM paths of the run's mapping file [`2913555`]
 - Docs: the new rule, the `HGVSc` column and what the OncoKB label of a
   splice region variant means (`docs/output.md`, `methods.md`,
   `DESCRIPTION_ALL_REPORT.md`), the report versions, and `CLAUDE.md`.
