@@ -62,6 +62,13 @@ No change: still `bc157f0a` on `devs`.
 - `scripts/rsrc/test_snv_rules.R` passes.
 - The six unfiltered MAFs of one exome project have the `HGVSc` and
   `oncogenic` columns that the reports now read from them.
+- **Exome.** `doPost.sh` ended `OK` on one exome pair on 2026-12-23 at
+  `v3.3.0-4-gd04f854`, which has the report code of this release. The
+  Mutations sheet has 788 rows, one of them kept only by the new rule: a
+  `Splice_Region` variant with no protein change, labeled
+  `Likely Oncogenic`.
+- **Genome.** Not run. The new `reportAll.R` has not been tested on real
+  data.
 
 ---
 
