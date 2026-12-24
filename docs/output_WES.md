@@ -1,4 +1,4 @@
-# BIC Variant Pipeline (v3.3.0): Exome Results
+# BIC Variant Pipeline (v3.3.1): Exome Results
 
 ## Introduction
 
@@ -23,7 +23,7 @@ pair.
 <delivery folder>
 ├── post
 │   ├── reports
-│   │   ├── Proj_<no>_SNV_Report01_v5.xlsx
+│   │   ├── Proj_<no>_SNV_Report01_v6.xlsx
 │   │   └── Proj_<no>_facets_v6.xlsx
 │   ├── qc
 │   │   ├── Proj_<no>_qcWESRpt_v1_summary.pdf
